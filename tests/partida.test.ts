@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Estado } from '../src/regras/tipos';
-import { fogo, mecha, partida, piloto, unidade, type Partida } from './apoio';
+import { fogo, mecha, partida, piloto, recurso, unidade, type Partida } from './apoio';
 
 const NADA = { mechas: [], pilotos: [], fogo: [] };
 
@@ -50,7 +50,7 @@ describe('mercado e recursos', () => {
     const p = emGuerra((G) => {
       G.mercado.mecha[0] = mecha(5);
       G.jogadores['0']!.recursos = [
-        { tipo: 'recurso', id: 'r3', valor: 3 }, { tipo: 'recurso', id: 'r4', valor: 4 },
+        recurso(3), recurso(4),
       ];
     });
     p.jogar('0', 'receberRecursos');
@@ -64,8 +64,8 @@ describe('mercado e recursos', () => {
 
 describe('ataque a território independente', () => {
   const cenario = (G: Estado) => {
-    G.independentes = [{ id: 't', nome: 'T', cor: 'azul', nivel: 3, estrelas: 1 },
-      { id: 't2', nome: 'T2', cor: 'azul', nivel: 3, estrelas: 1 }];
+    G.independentes = [{ id: 't', imagem: '', nome: 'T', cor: 'azul', nivel: 3, estrelas: 1 },
+      { id: 't2', imagem: '', nome: 'T2', cor: 'azul', nivel: 3, estrelas: 1 }];
     G.jogadores['0']!.base = [unidade(mecha(8), piloto(6)), unidade(mecha(2), piloto(1))];
     G.jogadores['0']!.fogo = [fogo(9), fogo(4)];
     G.pilhas.mecha.deck.unshift(mecha(5, 'def'));
@@ -173,7 +173,7 @@ describe('reagrupamento e vitória', () => {
     const p = emGuerra((G) => {
       G.jogadores['0']!.base = [unidade(mecha(8), piloto(6), [fogo(5)])];
       G.jogadores['0']!.recursos = [
-        { tipo: 'recurso', id: 'r3', valor: 3 }, { tipo: 'recurso', id: 'r4', valor: 4 },
+        recurso(3), recurso(4),
       ];
     });
     p.jogar('0', 'receberRecursos');

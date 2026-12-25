@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { criarTerritorios } from '../src/dados/cartas';
+import { existsSync } from 'node:fs';
+import { criarFogo, criarMechas, criarPilotos, criarRecursos, criarTerritorios } from '../src/dados/cartas';
 import { nivelComandante } from '../src/regras/combate';
 import { comprar } from '../src/regras/pilhas';
 import type { Jogador } from '../src/regras/tipos';
@@ -79,6 +80,28 @@ describe('preparação', () => {
     expect(pilha).toEqual({ deck: [3], descarte: [] });
   });
   it.each([[2, 6], [3, 9], [4, 12]])('%i jogadores usam %i territórios', (n, total) => {
-    expect(criarTerritorios(n)).toHaveLength(total);
+    const cartas = criarTerritorios(n, (x) => x);
+    expect(cartas).toHaveLength(total);
+    expect(new Set(cartas.map((t) => t.cor)).size).toBe(n);
+  });
+});
+
+describe('baralho real', () => {
+  const baralhos = {
+    mechas: criarMechas(), pilotos: criarPilotos(), fogo: criarFogo(), recursos: criarRecursos(),
+  };
+  it.each(Object.entries(baralhos))('%s: 40 cartas, 4 por nível, ids únicos', (_, cartas) => {
+    expect(new Set(cartas.map((c) => c.id)).size).toBe(40);
+    for (let n = 1; n <= 10; n++) {
+      expect(cartas.filter((c) => (c.tipo === 'recurso' ? c.valor : c.nivel) === n)).toHaveLength(4);
+    }
+  });
+  it('toda carta em jogo tem sua imagem', () => {
+    const cartas = [...Object.values(baralhos).flat(), ...criarTerritorios(4, (x) => x)];
+    const faltando = cartas.filter((c) => !existsSync(`public/cartas/${c.imagem}.webp`));
+    expect(faltando.map((c) => c.imagem)).toEqual([]);
+  });
+  it('os Mechas somam 8 tipos de ícone, como pede a Conquista 13', () => {
+    expect(new Set(baralhos.mechas.flatMap((m) => m.armas)).size).toBe(8);
   });
 });

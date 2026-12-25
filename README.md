@@ -3,7 +3,7 @@
 Versão web do jogo de cartas Mecha Wars, feita com TypeScript, Vite, React e boardgame.io.
 Funciona como página estática: 2 a 4 jogadores usam o mesmo aparelho, e a partida fica salva no navegador.
 
-> As cartas são **provisórias**. O manual v1.0 não traz a lista de cartas.
+Usa as cartas e as artes do Protótipo 1.0. Alguns pontos de regra ainda são provisórios: veja `docs/DECISOES.md`.
 
 ## Como rodar
 
@@ -26,7 +26,9 @@ npm run build    # gera a versão final em dist/
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/dados` | Cartas. É o único lugar a mudar para usar o baralho real. |
+| `src/dados` | Nome, nível e ícones de cada carta. |
+| `public/cartas` | Imagens das cartas em WebP. Trocar o arquivo troca a arte. |
+| `ferramentas` | Script que gera as imagens leves a partir dos `.png` originais. |
 | `src/regras` | Regras em TypeScript puro, sem React nem boardgame.io. |
 | `src/jogo` | Fases, turnos e jogadas do boardgame.io, e o que cada jogador pode ver. |
 | `src/ui` | Telas em React. |
@@ -36,7 +38,7 @@ npm run build    # gera a versão final em dist/
 ## Etapas
 
 1. **Núcleo competitivo (pronto):** seleção inicial, 4 fases, mercado, investimentos, ataques, combate, reparos e vitória.
-2. **Cartas reais e Conquistas:** dependem da lista de cartas.
-3. **Missões, Melhorias e Ranking.**
+2. **Cartas reais (pronto):** Mechas, Pilotos, Poder de Fogo, Recursos, Territórios e versos.
+3. **Conquistas, Missões, Melhorias e Ranking:** as imagens já estão em `public/cartas`; faltam as regras.
 4. **O Império:** modos solo e cooperativo.
 5. **Partidas online:** exigem servidor ou conexão direta entre navegadores.

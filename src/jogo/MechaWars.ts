@@ -336,7 +336,7 @@ export const MechaWars: Game<Estado> = {
         recurso: { deck: random.Shuffle(criarRecursos()), descarte: [] },
       },
       mercado: { mecha: vagas(), piloto: vagas(), fogo: vagas() },
-      independentes: criarTerritorios(ctx.numPlayers),
+      independentes: criarTerritorios(ctx.numPlayers, random.Shuffle),
       selecaoFeita: Object.fromEntries(ctx.playOrder.map((id) => [id, false])),
       mercadoRenovado: false,
       investimento: null,

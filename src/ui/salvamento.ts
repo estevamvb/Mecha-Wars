@@ -4,7 +4,9 @@ export interface PartidaSalva {
   jogadores: number;
 }
 
-const CHAVE = 'mecha-wars:partida';
+/** Aumente ao mudar as cartas ou o formato do estado: partidas antigas deixam de ser oferecidas. */
+const VERSAO = 2;
+const CHAVE = `mecha-wars:partida:v${VERSAO}`;
 
 /** O armazenamento pode estar bloqueado (janela anônima, página embutida). */
 export const temArmazenamento = (): boolean => {

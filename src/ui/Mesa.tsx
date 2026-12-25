@@ -9,7 +9,8 @@ import type {
 } from '../regras/tipos';
 import { forcaUnidade, prontas, soma } from '../regras/unidades';
 import { estrelas } from '../regras/vitoria';
-import { Carta, CartaTerritorio, Estrelas, FichaUnidade, VagaVazia, type CartaDeMao } from './Cartas';
+import { Carta, CartaTerritorio, Estrelas, FichaUnidade, VagaVazia, Verso, type CartaDeMao } from './Cartas';
+import { Ampliador } from './Ampliar';
 
 export interface PropsMesa {
   novaPartida: () => void;
@@ -49,9 +50,9 @@ export function Mesa(props: Props) {
         ) : <p>{fim ? 'Fim da guerra' : 'Seleção inicial'}</p>}
         <button className="discreto" onClick={novaPartida}>Menu</button>
       </header>
-      {fim
+      <Ampliador>{fim
         ? <Fim {...props} fim={fim} />
-        : <Vez {...props} ator={ator} etapa={etapa} />}
+        : <Vez {...props} ator={ator} etapa={etapa} />}</Ampliador>
     </div>
   );
 }
@@ -277,7 +278,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
         </div>
         <h3>Mão <small>{tamanhoMao(eu)} de {REGRAS.limiteMao}</small></h3>
         <div className="mao">
-          {!maoVisivel && <p>Cartas ocultas.</p>}
+          {!maoVisivel && <MaoOculta jogador={eu} />}
           {maoVisivel && mao.length === 0 && <p>{G.combate ? 'Sem Recursos na mão.' : 'Sua mão está vazia.'}</p>}
           {maoVisivel && mao.map((c) => (
             <Carta key={c.id} carta={c} marcada={marcado(c.id)} aoClicar={clicarCarta(c)} />
@@ -296,7 +297,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
               <div className="unidades">
                 {rival.base.map((u) => <FichaUnidade key={u.id} unidade={u} />)}
               </div>
-              <p>{plural(rival.recursos.length, 'Recurso', 'Recursos')} e {rival.fogo.length} de Poder de Fogo na mão.</p>
+              <div className="mao"><MaoOculta jogador={rival} /></div>
             </div>
           );
         })}
@@ -319,6 +320,12 @@ const territorioAlvo = (G: Estado) => {
 const Placar = ({ jogador }: { jogador: Jogador }) => (
   <small className="placar">{estrelas(jogador)} de {REGRAS.estrelasParaVencer} <span aria-hidden="true">★</span></small>
 );
+
+const MaoOculta = ({ jogador }: { jogador: Jogador }) => <>
+  {tamanhoMao(jogador) === 0 && <p>Mão vazia.</p>}
+  {jogador.recursos.length > 0 && <Verso tipo="recurso" quantidade={jogador.recursos.length} nome="Recursos" />}
+  {jogador.fogo.length > 0 && <Verso tipo="fogo" quantidade={jogador.fogo.length} nome="Poder de Fogo" />}
+</>;
 
 function Territorios({ jogador, atacar }: {
   jogador: Jogador; atacar?: ((id: string) => void) | undefined;
@@ -346,6 +353,7 @@ function Mercado({ G, marcado, clicar, trocar }: {
       <h3>Mercado</h3>
       {(['mecha', 'piloto', 'fogo'] as const).map((linha) => (
         <div className="mercado-linha" key={linha}>
+          <Verso tipo={linha} quantidade={G.pilhas[linha].deck.length} nome="No deck" />
           {(G.mercado[linha] as (CartaDeMao | null)[]).map((c, i) => c ? (
             <Carta key={c.id} carta={c} marcada={marcado(c.id)} aoClicar={clicar && (() => clicar(c.id))}>
               {trocar && <button className="trocar" onClick={() => trocar(linha, c.id)}>Trocar</button>}

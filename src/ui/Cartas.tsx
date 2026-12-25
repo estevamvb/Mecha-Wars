@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
-import type {
-  Arma, Fogo, Mecha, Piloto, Recurso, Territorio, Unidade,
-} from '../regras/tipos';
+import type { Arma, Fogo, Mecha, Piloto, Recurso, Territorio, Unidade } from '../regras/tipos';
 import { bonusEspecialidade, ehUnidadeDeCombate, forcaUnidade, soma } from '../regras/unidades';
+import { BotaoAmpliar, urlCarta, urlIcone, type Figura } from './Ampliar';
 
-const NOME_ARMA: Record<Arma, string> = { balistica: 'Balística', energia: 'Energia', missil: 'Míssil' };
+/** Descrição do desenho de cada ícone; o manual não dá nomes às armas. */
+const NOME_ARMA: Record<Arma, string> = {
+  municao: 'Munição', labareda: 'Labareda', explosao: 'Explosão', impacto: 'Impacto',
+  meteoro: 'Meteoro', misseis: 'Mísseis', metralhadora: 'Metralhadora', lanca: 'Lança', canhao: 'Canhão',
+};
 
-const TRACOS = {
-  mecha: 'M9 3h6v3h4l2 3v5h-3v-3h-2v3l2 7h-4l-2-6-2 6H6l2-7v-3H6v3H3V9l2-3h4z',
-  piloto: 'M12 3c-5 0-8 3.5-8 8v6l4 3h8l4-3v-6c0-4.5-3-8-8-8zM7 10h10v4l-2 1H9l-2-1z',
-  fogo: 'M13 2 5 13h5l-2 9 10-13h-6z',
-  recurso: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 4v1.5c1.6.3 2.7 1.2 3 2.5h-2.2c-.3-.5-.9-.8-1.8-.8-1 0-1.7.4-1.7 1 0 .7.8.9 2.2 1.2 1.9.4 3.7 1 3.7 3 0 1.6-1.3 2.7-3.2 3V19h-2v-1.6c-1.9-.3-3.1-1.3-3.3-2.9h2.3c.2.7.9 1.1 2 1.1s1.8-.4 1.8-1.1c0-.8-.9-1-2.3-1.3-1.8-.4-3.6-1-3.6-2.9 0-1.5 1.2-2.5 3.1-2.8V6z',
-} as const;
-
-const Icone = ({ tipo }: { tipo: keyof typeof TRACOS }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d={TRACOS[tipo]} /></svg>
+const Armas = ({ armas, destaque }: { armas: Arma[]; destaque?: Arma | undefined }) => (
+  <span className="armas">
+    {armas.map((a) => (
+      <img key={a} src={urlIcone(a)} alt={NOME_ARMA[a]} title={NOME_ARMA[a]} className={a === destaque ? 'combina' : ''} />
+    ))}
+  </span>
 );
 
 export const Estrelas = ({ n }: { n: number }) => (
@@ -24,6 +24,19 @@ export const Estrelas = ({ n }: { n: number }) => (
 export type CartaDeMao = Mecha | Piloto | Fogo | Recurso;
 
 const TITULO = { mecha: 'Mecha', piloto: 'Piloto', fogo: 'Poder de Fogo', recurso: 'Recurso' } as const;
+const numeroDe = (c: CartaDeMao) => (c.tipo === 'recurso' ? c.valor : c.nivel);
+const nomeDe = (c: CartaDeMao) => ('nome' in c ? c.nome : TITULO[c.tipo]);
+const armasDe = (c: CartaDeMao): Arma[] =>
+  c.tipo === 'mecha' ? c.armas : c.tipo === 'piloto' ? [c.especialidade] : [];
+
+const figura = (c: CartaDeMao): Figura => ({
+  imagem: c.imagem,
+  descricao: 'nome' in c ? `${TITULO[c.tipo]} ${c.nome}, nível ${c.nivel}` : `${TITULO[c.tipo]} ${numeroDe(c)}`,
+});
+
+const Arte = ({ imagem }: { imagem: string }) => (
+  <img className="arte" src={urlCarta(imagem)} alt="" width={600} height={829} loading="lazy" decoding="async" />
+);
 
 export function Carta({ carta, marcada = false, aoClicar, desativada = false, children }: {
   carta: CartaDeMao;
@@ -32,31 +45,37 @@ export function Carta({ carta, marcada = false, aoClicar, desativada = false, ch
   desativada?: boolean;
   children?: ReactNode;
 }) {
-  const numero = carta.tipo === 'recurso' ? carta.valor : carta.nivel;
-  const detalhe =
-    carta.tipo === 'mecha' ? carta.armas.map((a) => NOME_ARMA[a]).join(' + ')
-    : carta.tipo === 'piloto' ? NOME_ARMA[carta.especialidade]
-    : null;
+  const armas = armasDe(carta);
   return (
-    <div className={`carta carta-${carta.tipo}${marcada ? ' marcada' : ''}`}>
+    <div className={`carta${marcada ? ' marcada' : ''}`}>
       <button
         className="carta-face"
         onClick={aoClicar}
         disabled={!aoClicar || desativada}
         aria-pressed={aoClicar ? marcada : undefined}
-        aria-label={`${TITULO[carta.tipo]} ${numero}${detalhe ? `, ${detalhe}` : ''}`}
+        aria-label={[figura(carta).descricao, ...armas.map((a) => NOME_ARMA[a])].join(', ')}
       >
-        <b>{numero}</b>
-        <Icone tipo={carta.tipo} />
-        <span>{TITULO[carta.tipo]}</span>
-        {detalhe && <small>{detalhe}</small>}
+        <Arte imagem={carta.imagem} />
+        <span className="legenda"><b>{numeroDe(carta)}</b><span>{nomeDe(carta)}</span></span>
+        {armas.length > 0 && <Armas armas={armas} />}
       </button>
+      <BotaoAmpliar figuras={[figura(carta)]} />
       {children}
     </div>
   );
 }
 
 export const VagaVazia = () => <div className="carta vaga" aria-label="Vaga vazia" />;
+
+export type TipoVerso = 'mecha' | 'piloto' | 'fogo' | 'recurso';
+
+/** Pilha de cartas viradas para baixo, com a quantidade. */
+export const Verso = ({ tipo, quantidade, nome }: { tipo: TipoVerso; quantidade: number; nome: string }) => (
+  <div className="verso" role="img" aria-label={`${nome}: ${quantidade}`}>
+    <Arte imagem={`verso-${tipo}`} />
+    <span className="legenda"><b>{quantidade}</b><span>{nome}</span></span>
+  </div>
+);
 
 export function CartaTerritorio({ carta, protegido = false, children }: {
   carta: Territorio;
@@ -65,12 +84,10 @@ export function CartaTerritorio({ carta, protegido = false, children }: {
 }) {
   return (
     <div className={`territorio cor-${carta.cor}`}>
-      <b>{carta.nivel}</b>
-      <div>
-        <strong>{carta.nome}</strong>
-        <Estrelas n={carta.estrelas} />
-        {protegido && <small>Protegido</small>}
-      </div>
+      <Arte imagem={carta.imagem} />
+      <BotaoAmpliar figuras={[{ imagem: carta.imagem, descricao: carta.nome }]} />
+      <span className="legenda"><b>{carta.nivel}</b><Estrelas n={carta.estrelas} /></span>
+      {protegido && <small>Protegido</small>}
       {children}
     </div>
   );
@@ -83,26 +100,29 @@ export function FichaUnidade({ unidade: u, marcada = false, aoClicar, danosMarca
   danosMarcados?: string[];
   aoClicarDano?: ((id: string) => void) | undefined;
 }) {
-  const completa = ehUnidadeDeCombate(u);
   const bonus = bonusEspecialidade(u);
+  const combina = bonus > 0 ? u.piloto!.especialidade : undefined;
   const situacao =
-    completa ? `Força ${forcaUnidade(u)}`
+    ehUnidadeDeCombate(u) ? `Força ${forcaUnidade(u)}`
     : u.exposto ? 'Piloto exposto'
     : u.mecha ? 'Sem piloto'
     : 'Sem mecha';
+  const parte = (c: Mecha | Piloto | null, falta: string) => c ? (
+    <span className="parte">
+      <Arte imagem={c.imagem} />
+      <span className="legenda"><b>{c.nivel}</b><Armas armas={armasDe(c)} destaque={combina} /></span>
+    </span>
+  ) : <span className="parte falta">{falta}</span>;
   return (
     <div className={`unidade${marcada ? ' marcada' : ''}${u.destacada ? ' destacada' : ''}`}>
-      <button className="unidade-face" onClick={aoClicar} disabled={!aoClicar} aria-pressed={aoClicar ? marcada : undefined}>
-        <strong>{situacao}{u.destacada && ' · Destacada'}</strong>
-        <span className={u.mecha ? 'parte' : 'parte falta'}>
-          <Icone tipo="mecha" />
-          {u.mecha ? <><b>{u.mecha.nivel}</b><small>{u.mecha.armas.map((a) => NOME_ARMA[a]).join(' + ')}</small></> : <small>vazio</small>}
-        </span>
-        <span className={u.piloto ? 'parte' : 'parte falta'}>
-          <Icone tipo="piloto" />
-          {u.piloto ? <><b>{u.piloto.nivel}</b><small>{NOME_ARMA[u.piloto.especialidade]}{bonus > 0 && ` +${bonus}`}</small></> : <small>vazio</small>}
-        </span>
+      <button className="unidade-face" onClick={aoClicar} disabled={!aoClicar} aria-pressed={aoClicar ? marcada : undefined}
+        aria-label={[situacao, u.mecha && figura(u.mecha).descricao, u.piloto && figura(u.piloto).descricao,
+          u.destacada && 'Destacada'].filter(Boolean).join(', ')}>
+        <strong>{situacao}{bonus > 0 && <em>bônus +{bonus}</em>}</strong>
+        <span className="partes">{parte(u.mecha, 'Mecha')}{parte(u.piloto, 'Piloto')}</span>
+        {u.destacada && <small>Destacada</small>}
       </button>
+      <BotaoAmpliar figuras={[u.mecha, u.piloto].filter((c) => c !== null).map(figura)} />
       {u.danos.length > 0 && (
         <div className="danos">
           <small>Dano {soma(u.danos)} de {u.mecha!.nivel}</small>

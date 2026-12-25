@@ -1,68 +1,112 @@
-import type { Arma, Cor, Fogo, Mecha, Piloto, Recurso, Territorio } from '../regras/tipos';
+import type {
+  Arma, Cor, Embaralhar, Fogo, Mecha, Piloto, Recurso, Territorio,
+} from '../regras/tipos';
 
-/**
- * CARTAS PROVISÓRIAS.
- *
- * O manual v1.0 não traz a lista de cartas. Quantidades, níveis, ícones e
- * estrelas abaixo existem só para testar as regras. Para usar o baralho real,
- * troque o conteúdo deste arquivo; nenhum outro precisa mudar.
- */
-export const CARTAS_PROVISORIAS = true;
+/** Baralho do Protótipo 1.0, transcrito das artes das cartas. */
 
-const ARMAS: Arma[] = ['balistica', 'energia', 'missil'];
 const NIVEIS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const COPIAS = ['A', 'B', 'C', 'D'];
+const COPIAS = ['a', 'b', 'c', 'd'];
 
-const arma = (indice: number): Arma => ARMAS[indice % ARMAS.length]!;
+/** 10 modelos, 4 cópias de cada. */
+const MECHAS: [nivel: number, nome: string, armas: Arma[]][] = [
+  [1, 'Barricade', ['impacto', 'explosao']],
+  [2, 'Vanguard', ['metralhadora', 'municao']],
+  [3, 'Echo Runner', ['meteoro', 'misseis']],
+  [4, 'Helion', ['metralhadora', 'misseis']],
+  [5, 'Tempest', ['meteoro', 'lanca']],
+  [6, 'Nexus', ['labareda', 'lanca']],
+  [7, 'Thunderstrike', ['municao', 'impacto', 'explosao']],
+  [8, 'Aegis', ['municao', 'labareda', 'explosao']],
+  [9, 'Havoc', ['meteoro', 'labareda', 'misseis']],
+  [10, 'Titan', ['impacto', 'metralhadora', 'lanca']],
+];
+
+/** 40 pilotos únicos, 4 por nível. */
+const PILOTOS: [nivel: number, nome: string, especialidade: Arma][] = [
+  [1, 'Ares Valcor', 'meteoro'],
+  [1, 'Elara Noctis', 'lanca'],
+  [1, 'Vanya Skell', 'explosao'],
+  [1, 'Xara Pulse', 'canhao'],
+  [2, 'Corin Ashar', 'canhao'],
+  [2, 'Kael Orion', 'impacto'],
+  [2, 'Solas Verne', 'labareda'],
+  [2, 'Varis Null', 'impacto'],
+  [3, 'Iskra Vaelen', 'explosao'],
+  [3, 'Lyra Vanthex', 'lanca'],
+  [3, 'Selene Kaor', 'canhao'],
+  [3, 'Thalia Vorn', 'metralhadora'],
+  [4, 'Hax Rourke', 'meteoro'],
+  [4, 'Malek Ashen', 'explosao'],
+  [4, 'Nyx Ardent', 'impacto'],
+  [4, 'Rhys Calder', 'labareda'],
+  [5, 'Mirael Ionis', 'metralhadora'],
+  [5, 'Nyxel Chrome', 'metralhadora'],
+  [5, 'Seris Moonflare', 'lanca'],
+  [5, 'Yara Quillon', 'canhao'],
+  [6, 'Cael Drayke', 'misseis'],
+  [6, 'Eryx Lumin', 'misseis'],
+  [6, 'Jax Vorren', 'lanca'],
+  [6, 'Kaiden Rift', 'meteoro'],
+  [7, 'Kira Ashlock', 'impacto'],
+  [7, 'Mira Volantis', 'misseis'],
+  [7, 'Nyra Solenne', 'metralhadora'],
+  [7, 'Sable Rynn', 'labareda'],
+  [8, 'Auron Skye', 'misseis'],
+  [8, 'Juno Arcblade', 'meteoro'],
+  [8, 'Valen Torque', 'canhao'],
+  [8, 'Vexa Talon', 'lanca'],
+  [9, 'Astra Virell', 'meteoro'],
+  [9, 'Elyon Stratos', 'explosao'],
+  [9, 'Nyara Fluxion', 'metralhadora'],
+  [9, 'Shael Nightcore', 'labareda'],
+  [10, 'Ciro Valenox', 'misseis'],
+  [10, 'Darius Nova', 'labareda'],
+  [10, 'Joren Blackstar', 'explosao'],
+  [10, 'Tyrus Falken', 'impacto'],
+];
 
 export const criarMechas = (): Mecha[] =>
-  NIVEIS.flatMap((nivel) =>
-    COPIAS.map((copia, i) => ({
-      tipo: 'mecha' as const,
-      id: `mecha-${nivel}${copia}`,
-      nome: `Mecha ${nivel}${copia}`,
-      nivel,
-      // Mechas pesados carregam dois tipos de arma.
-      armas: nivel >= 6 ? [arma(nivel + i), arma(nivel + i + 1)] : [arma(nivel + i)],
+  MECHAS.flatMap(([nivel, nome, armas]) =>
+    COPIAS.map((copia) => ({
+      tipo: 'mecha' as const, id: `mecha-${nivel}${copia}`, imagem: `mecha-${nivel}`, nome, nivel, armas,
     })),
   );
 
 export const criarPilotos = (): Piloto[] =>
-  NIVEIS.flatMap((nivel) =>
-    COPIAS.map((copia, i) => ({
-      tipo: 'piloto' as const,
-      id: `piloto-${nivel}${copia}`,
-      nome: `Piloto ${nivel}${copia}`,
-      nivel,
-      especialidade: arma(nivel + i),
-    })),
-  );
+  PILOTOS.map(([nivel, nome, especialidade]) => {
+    const id = `piloto-${nivel}-${nome.toLowerCase().replace(' ', '-')}`;
+    return { tipo: 'piloto' as const, id, imagem: id, nome, nivel, especialidade };
+  });
 
 export const criarFogo = (): Fogo[] =>
   NIVEIS.flatMap((nivel) =>
-    COPIAS.map((copia) => ({ tipo: 'fogo' as const, id: `fogo-${nivel}${copia}`, nivel })),
+    COPIAS.map((copia) => ({
+      tipo: 'fogo' as const, id: `fogo-${nivel}${copia}`, imagem: `fogo-${nivel}`, nivel,
+    })),
   );
 
 export const criarRecursos = (): Recurso[] =>
   NIVEIS.flatMap((valor) =>
-    COPIAS.map((copia) => ({ tipo: 'recurso' as const, id: `recurso-${valor}${copia}`, valor })),
+    COPIAS.map((copia) => ({
+      tipo: 'recurso' as const, id: `recurso-${valor}${copia}`, imagem: `recurso-${valor}`, valor,
+    })),
   );
 
-const CORES: { cor: Cor; nome: string }[] = [
-  { cor: 'vermelho', nome: 'Setor Vermelho' },
-  { cor: 'azul', nome: 'Setor Azul' },
-  { cor: 'verde', nome: 'Setor Verde' },
-  { cor: 'amarelo', nome: 'Setor Amarelo' },
-];
+/**
+ * Cores disponíveis para sorteio. O baralho tem também 3 territórios roxos, mas o manual
+ * prevê no máximo 4 filas e nenhuma Conquista cita o roxo. Para incluí-lo, acrescente
+ * `roxo: 'Roxo'`.
+ */
+const CORES: Partial<Record<Cor, string>> = {
+  vermelho: 'Vermelho', amarelo: 'Amarelo', azul: 'Azul', verde: 'Verde',
+};
 
-/** Uma cor por jogador: 2 jogadores usam 6 territórios; 3 usam 9; 4 usam 12. */
-export const criarTerritorios = (numJogadores: number): Territorio[] =>
-  CORES.slice(0, numJogadores).flatMap(({ cor, nome }) =>
-    [1, 2, 3].map((estrelas) => ({
-      id: `${cor}-${estrelas}`,
-      nome: `${nome} ${estrelas}`,
-      cor,
-      nivel: estrelas * 2 + 1,
-      estrelas,
-    })),
+/** Uma cor por jogador, sorteada: 2 jogadores usam 6 territórios; 3 usam 9; 4 usam 12. */
+export const criarTerritorios = (numJogadores: number, embaralhar: Embaralhar): Territorio[] =>
+  embaralhar(Object.keys(CORES) as Cor[]).slice(0, numJogadores).flatMap((cor) =>
+    [1, 2, 3].map((estrelas) => {
+      const nivel = 10 + estrelas;
+      const id = `territorio-${cor}-${nivel}`;
+      return { id, imagem: id, nome: `Território ${CORES[cor]} ${nivel}`, cor, nivel, estrelas };
+    }),
   );

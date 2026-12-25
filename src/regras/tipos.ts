@@ -2,12 +2,17 @@
 
 export type JogadorId = string;
 
-export type Arma = 'balistica' | 'energia' | 'missil';
-export type Cor = 'vermelho' | 'azul' | 'verde' | 'amarelo';
+/** Ícones de arma das cartas. O manual não dá nomes a eles; estes descrevem o desenho. */
+export type Arma =
+  | 'municao' | 'labareda' | 'explosao' | 'impacto' | 'meteoro' | 'misseis' | 'metralhadora'
+  | 'lanca' | 'canhao';
+export type Cor = 'vermelho' | 'amarelo' | 'azul' | 'verde' | 'roxo';
 
 export interface Mecha {
   tipo: 'mecha';
   id: string;
+  /** Arquivo em public/cartas, sem a extensão. */
+  imagem: string;
   nome: string;
   nivel: number;
   armas: Arma[];
@@ -16,6 +21,8 @@ export interface Mecha {
 export interface Piloto {
   tipo: 'piloto';
   id: string;
+  /** Arquivo em public/cartas, sem a extensão. */
+  imagem: string;
   nome: string;
   nivel: number;
   especialidade: Arma;
@@ -24,17 +31,22 @@ export interface Piloto {
 export interface Fogo {
   tipo: 'fogo';
   id: string;
+  /** Arquivo em public/cartas, sem a extensão. */
+  imagem: string;
   nivel: number;
 }
 
 export interface Recurso {
   tipo: 'recurso';
   id: string;
+  /** Arquivo em public/cartas, sem a extensão. */
+  imagem: string;
   valor: number;
 }
 
 export interface Territorio {
   id: string;
+  imagem: string;
   nome: string;
   cor: Cor;
   nivel: number;

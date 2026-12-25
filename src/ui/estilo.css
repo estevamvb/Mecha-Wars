@@ -49,45 +49,58 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .centro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; }
 
 /* Cartas */
-.mercado-linha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 760px; gap: 8px; margin-bottom: 8px; }
-.mao { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.mao > .carta { max-width: 120px; }
+.arte { display: block; width: 100%; height: auto; border-radius: 5px; background: var(--fundo); }
+.legenda { display: flex; align-items: center; gap: 6px; font: 600 15px/1.05 var(--titulo); min-height: 26px; }
+.legenda b { font: 400 22px/1 'Black Ops One', var(--titulo); color: var(--amarelo); }
+.armas { display: flex; gap: 3px; }
+.armas img { width: 22px; height: 21px; border-radius: 3px; background: #fff; }
+.armas .combina { outline: 2px solid var(--amarelo); }
+.mercado-linha { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; max-width: 760px; }
+.mao { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 116px)); gap: 8px; }
 .mao > p { grid-column: 1 / -1; color: var(--suave); }
-.carta { background: var(--fundo); border: 2px solid var(--borda); border-radius: 6px; display: flex; flex-direction: column; }
-.carta-face { flex: 1; width: 100%; min-height: 88px; border: 0; background: none; padding: 7px 8px; display: grid; grid-template-columns: 1fr auto; gap: 2px 4px; text-align: left; align-content: space-between; color: var(--texto); }
-.carta-face b { font: 400 25px/1 'Black Ops One', var(--titulo); color: var(--amarelo); }
-.carta-face svg { width: 26px; height: 26px; }
-.carta-face span, .carta-face small { grid-column: 1 / -1; font: 600 15px/1.1 var(--titulo); }
-.carta-face small { font: 400 13px/1.15 Barlow, sans-serif; color: var(--suave); }
-.carta-fogo svg { color: #ff8f5e; } .carta-recurso svg { color: #8fd19e; } .carta-piloto svg { color: #9ccbe8; }
-.carta-face:disabled:not([aria-pressed]) { opacity: 1; }
+.carta, .unidade, .territorio { position: relative; background: var(--fundo); border: 2px solid var(--borda); border-radius: 7px; }
+.carta { display: flex; flex-direction: column; }
+.carta-face { flex: 1; width: 100%; border: 0; background: none; padding: 3px 3px 6px; text-align: left; color: var(--texto);
+  display: grid; gap: 4px; align-content: start; }
+.carta-face .legenda, .carta-face .armas { padding-inline: 4px; }
 .carta-face[aria-pressed]:disabled { opacity: .4; }
 .marcada { border-color: var(--amarelo) !important; box-shadow: 0 0 0 2px var(--amarelo); }
-.vaga { min-height: 92px; border-style: dashed; background: none; }
+.vaga { border-style: dashed; background: none; aspect-ratio: 600 / 900; }
 .trocar { min-height: 36px; padding: 4px; font-size: 14px; border-width: 1px 0 0; border-radius: 0 0 4px 4px; }
-.acoes .carta { width: 92px; }
+.lupa { position: absolute; top: 4px; right: 4px; width: 32px; min-height: 32px; padding: 6px; border-radius: 50%; background: #161a20d9; }
+.lupa::after { content: ''; position: absolute; inset: -6px; }
+.lupa svg { display: block; width: 100%; }
+.verso { opacity: .85; padding: 5px; display: grid; gap: 4px; align-content: start; }
+.acoes .carta { width: 104px; }
 
-.territorios { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-bottom: 10px; }
-.territorio { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--cor); color: #fff; border-radius: 4px; min-height: 60px; }
-.territorio > b { font: 400 28px/1 'Black Ops One', var(--titulo); }
-.territorio > div { flex: 1; display: grid; }
-.territorio strong { font: 700 18px/1.1 var(--titulo); }
-.territorio button { background: #161a20; border-color: #161a20; padding-inline: 12px; }
-.cor-vermelho { --cor: #a93226; } .cor-azul { --cor: #2563a8; } .cor-verde { --cor: #2f7a45; } .cor-amarelo { --cor: #8a6508; }
+.ampliada { border: 0; padding: 16px; background: var(--fundo); color: var(--texto); max-width: 96vw; max-height: 96dvh; }
+.ampliada::backdrop { background: #000b; }
+.ampliada > div { display: flex; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.ampliada img { width: auto; height: auto; max-width: 100%; max-height: calc(96dvh - 110px); object-fit: contain; border-radius: 10px; }
+.ampliada button { display: block; margin: 0 auto; }
+
+.territorios { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 130px)); gap: 8px; margin-bottom: 14px; }
+.territorios > p { grid-column: 1 / -1; }
+.territorio { padding: 3px 3px 5px; display: grid; gap: 4px; align-content: start; border-color: var(--cor); }
+.territorio .legenda { padding-inline: 4px; justify-content: space-between; }
+.territorio small { padding-inline: 4px; }
+.cor-vermelho { --cor: #d8483a; } .cor-azul { --cor: #4b8fe0; } .cor-verde { --cor: #46b066; } .cor-amarelo { --cor: #e6c22e; } .cor-roxo { --cor: #b45fd6; }
 .estrelas, .placar span { color: #ffd766; letter-spacing: 1px; }
 
-.unidades { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.unidades { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 210px)); gap: 8px; margin-bottom: 14px; }
 .unidades > p { color: var(--suave); grid-column: 1 / -1; }
-.unidade { background: var(--fundo); border: 2px solid var(--borda); border-radius: 6px; max-width: 240px; }
-.unidade-face { width: 100%; border: 0; background: none; padding: 8px 10px; display: grid; gap: 5px; text-align: left; color: var(--texto); }
-.unidade-face strong { font: 700 17px/1.1 var(--titulo); }
-.destacada .unidade-face { opacity: .72; }
-.parte { display: grid; grid-template-columns: 20px 24px 1fr; align-items: center; gap: 5px; }
-.parte svg { width: 19px; height: 19px; color: var(--suave); }
-.parte b { font: 400 18px/1 'Black Ops One', var(--titulo); color: var(--amarelo); }
-.parte small { font-size: 13px; line-height: 1.15; color: var(--suave); }
-.falta small { grid-column: 2 / -1; }
-.danos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 10px 8px; color: #ffab85; }
+.unidade-face { width: 100%; height: 100%; border: 0; background: none; padding: 8px; display: grid; gap: 6px; text-align: left; color: var(--texto); align-content: start; }
+.unidade-face strong { font: 700 18px/1.3 var(--titulo); padding-right: 34px; }
+.unidade-face em { font: 400 14px Barlow, sans-serif; color: var(--amarelo); margin-left: 6px; }
+.partes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.parte { display: grid; gap: 4px; align-content: start; }
+.parte .legenda { gap: 4px; }
+.parte .legenda b { font-size: 19px; }
+.parte .armas { gap: 2px; }
+.parte .armas img { width: 18px; height: 17px; }
+.falta { aspect-ratio: 600 / 829; border: 2px dashed var(--borda); border-radius: 5px; display: grid; place-content: center; color: var(--suave); font: 600 15px var(--titulo); }
+.destacada .partes { opacity: .6; }
+.danos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 8px; color: #ffab85; }
 .danos button { min-width: 44px; padding: 4px; border-color: #ff8f5e; }
 
 /* Combate */
@@ -95,9 +108,8 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .lado { padding-top: 10px; border-top: 4px solid var(--borda); }
 .na-vez { border-color: var(--laranja); }
 .forca { font: 400 60px/1 'Black Ops One', var(--titulo); color: var(--amarelo); margin-bottom: 10px; }
-.lado .territorio { margin-bottom: 8px; max-width: 320px; }
-.municao { grid-column: 1 / -1; }
-.municao .mao { grid-template-columns: repeat(auto-fill, minmax(84px, 110px)); }
+.lado .territorio { margin-bottom: 8px; width: 118px; }
+.municao { grid-column: 1 / -1; order: -1; }
 .lado .unidade-face:not(:disabled) { outline: 2px dashed var(--laranja); outline-offset: -2px; }
 
 .rivais { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding-top: 16px; border-top: 1px solid var(--borda); }
@@ -106,10 +118,18 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .registro ol { padding-left: 40px; max-height: 320px; overflow: auto; }
 
 @media (max-width: 600px) {
-  .arena .unidades { grid-template-columns: minmax(0, 1fr); }
   .fases { order: 3; width: 100%; font-size: 15px; }
   .fases li { flex: 1 1 auto; padding-inline: 4px; text-align: center; }
   .comando h2 { font-size: 24px; }
   .comando p { font-size: 15px; }
-  .carta-face { padding: 6px; }
+  .mercado-linha { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .mercado-linha .verso { display: none; }
+  .mercado-linha .legenda { font-size: 13px; gap: 4px; }
+  .mercado-linha .armas img { width: 19px; height: 18px; }
+  .mao, .territorios { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .unidades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arena { gap: 10px; }
+  .arena .unidades { grid-template-columns: minmax(0, 1fr); }
+  .forca { font-size: 46px; }
 }
+@media (prefers-reduced-motion: no-preference) { .carta, .unidade { transition: box-shadow .12s; } }

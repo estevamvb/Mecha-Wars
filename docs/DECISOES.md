@@ -5,7 +5,9 @@ funcionar. Todas podem mudar.
 
 | Ponto | O que o manual diz | O que o protótipo faz | Onde mudar |
 | --- | --- | --- | --- |
-| Lista de cartas | Não traz | 40 Mechas, 40 Pilotos, 40 de Poder de Fogo e 40 Recursos, níveis 1 a 10; territórios de nível 3, 5 e 7, com 1, 2 e 3 estrelas | `src/dados/cartas.ts` |
+| Ícone "canhão" | O bônus exige que o ícone do Piloto coincida com o do Mecha | Segue a arte: Xara Pulse, Corin Ashar, Selene Kaor, Yara Quillon e Valen Torque nunca recebem o bônus, pois nenhum Mecha tem o ícone deles | `src/dados/cartas.ts` |
+| Territórios roxos | Prevê até 4 filas; o baralho tem 5 cores | Sorteia entre vermelho, amarelo, azul e verde; nenhuma Conquista cita o roxo | `src/dados/cartas.ts` |
+| Nomes dos ícones de arma | Não traz | Descrevem o desenho: munição, labareda, explosão, impacto, meteoro, mísseis, metralhadora, lança, canhão | `src/ui/Cartas.tsx` |
 | Bônus de Especialidade | Existe, sem valor | +2 | `src/regras/config.ts` |
 | Mercado na seleção inicial | Não diz se é reposto | Repõe depois de cada jogador | `confirmarSelecao` |
 | Passar no combate | "Até que não queiram ou não possam mais jogar" | Termina com dois passes seguidos; quem passou pode voltar a jogar se o outro atirar | `src/regras/config.ts` |
@@ -17,6 +19,13 @@ funcionar. Todas podem mudar.
 | Troca de Pilotos | Livre no Reagrupamento | Trocar não recupera unidade Destacada | `anexarPiloto` |
 | Pontos de Vitória | Não define | Pontos = estrelas | `src/regras/vitoria.ts` |
 | Desempate | Não define | Mais territórios; persistindo, empate | `src/regras/vitoria.ts` |
+
+## Divergências entre as cartas e o manual
+
+- O ícone de munição está em 3 Mechas (Vanguard, Thunderstrike e Aegis), mas em nenhum Piloto. O ícone de canhão está em
+  5 Pilotos, mas em nenhum Mecha. Podem ser duas versões do mesmo ícone.
+- As cartas de Ranking "Ataque mortal" e "Planejamento" não têm regra no manual.
+- A arte do piloto Rhys Calder traz "IRHYS CALDER".
 
 ## Ainda fora do protótipo
 

@@ -1,13 +1,14 @@
 import { Client } from 'boardgame.io/client';
 import type { Ctx } from 'boardgame.io';
 import { MechaWars } from '../src/jogo/MechaWars';
-import type { Estado, Fogo, Mecha, Piloto, Unidade } from '../src/regras/tipos';
+import type { Estado, Fogo, Mecha, Piloto, Recurso, Unidade } from '../src/regras/tipos';
 
 export const mecha = (nivel: number, id = `m${nivel}`): Mecha =>
-  ({ tipo: 'mecha', id, nome: id, nivel, armas: ['missil'] });
+  ({ tipo: 'mecha', id, imagem: '', nome: id, nivel, armas: ['misseis'] });
 export const piloto = (nivel: number, id = `p${nivel}`, combina = false): Piloto =>
-  ({ tipo: 'piloto', id, nome: id, nivel, especialidade: combina ? 'missil' : 'energia' });
-export const fogo = (nivel: number, id = `f${nivel}`): Fogo => ({ tipo: 'fogo', id, nivel });
+  ({ tipo: 'piloto', id, imagem: '', nome: id, nivel, especialidade: combina ? 'misseis' : 'lanca' });
+export const fogo = (nivel: number, id = `f${nivel}`): Fogo => ({ tipo: 'fogo', id, imagem: '', nivel });
+export const recurso = (valor: number, id = `r${valor}`): Recurso => ({ tipo: 'recurso', id, imagem: '', valor });
 export const unidade = (m: Mecha | null, p: Piloto | null, danos: Fogo[] = []): Unidade =>
   ({ id: `u-${(m ?? p)!.id}`, mecha: m, piloto: p, danos, destacada: false, exposto: false });
 

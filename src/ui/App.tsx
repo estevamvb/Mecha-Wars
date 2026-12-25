@@ -54,7 +54,7 @@ function Inicio({ salva, continuar, iniciar }: {
           ))}
         </div>
         {atual && <p className="nota">Começar outra apaga a partida salva.</p>}
-        <p className="nota">Todos jogam neste aparelho. Protótipo com cartas provisórias.</p>
+        <p className="nota">Todos jogam neste aparelho.</p>
       </div>
     </main>
   );
