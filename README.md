@@ -1,0 +1,42 @@
+# Mecha Wars: protótipo web
+
+Versão web do jogo de cartas Mecha Wars, feita com TypeScript, Vite, React e boardgame.io.
+Funciona como página estática: 2 a 4 jogadores usam o mesmo aparelho, e a partida fica salva no navegador.
+
+> As cartas são **provisórias**. O manual v1.0 não traz a lista de cartas.
+
+## Como rodar
+
+Requer Node.js 22 ou mais recente.
+
+```bash
+npm install
+npm run dev      # abre o jogo em modo de desenvolvimento
+npm test         # testes das regras e simulações de partidas
+npm run build    # gera a versão final em dist/
+```
+
+## Como publicar no GitHub Pages
+
+1. Envie o projeto para o branch `main` de um repositório. No plano gratuito do GitHub, ele precisa ser público.
+2. No repositório, abra **Settings > Pages** e escolha **GitHub Actions** em *Source*.
+3. Cada envio para `main` testa, compila e publica o jogo.
+
+## Organização
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/dados` | Cartas. É o único lugar a mudar para usar o baralho real. |
+| `src/regras` | Regras em TypeScript puro, sem React nem boardgame.io. |
+| `src/jogo` | Fases, turnos e jogadas do boardgame.io, e o que cada jogador pode ver. |
+| `src/ui` | Telas em React. |
+| `tests` | Testes das regras, do turno e partidas completas entre robôs. |
+| `docs/DECISOES.md` | Como o protótipo resolve os pontos em aberto do manual. |
+
+## Etapas
+
+1. **Núcleo competitivo (pronto):** seleção inicial, 4 fases, mercado, investimentos, ataques, combate, reparos e vitória.
+2. **Cartas reais e Conquistas:** dependem da lista de cartas.
+3. **Missões, Melhorias e Ranking.**
+4. **O Império:** modos solo e cooperativo.
+5. **Partidas online:** exigem servidor ou conexão direta entre navegadores.

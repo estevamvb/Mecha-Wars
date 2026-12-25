@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { criarTerritorios } from '../src/dados/cartas';
+import { nivelComandante } from '../src/regras/combate';
+import { comprar } from '../src/regras/pilhas';
+import type { Jogador } from '../src/regras/tipos';
+import { anexarPiloto, aplicarDano, forcaUnidade } from '../src/regras/unidades';
+import { fogo, mecha, piloto, unidade } from './apoio';
+
+const jogador = (...base: Jogador['base']): Jogador =>
+  ({ id: '0', base, recursos: [], fogo: [], territorios: [] });
+
+describe('força de combate', () => {
+  it('soma Mecha e Piloto e subtrai o Dano', () => {
+    expect(forcaUnidade(unidade(mecha(7), piloto(4), [fogo(3)]))).toBe(8);
+  });
+  it('soma o bônus quando a Especialidade coincide com a arma', () => {
+    expect(forcaUnidade(unidade(mecha(7), piloto(4, 'p', true)))).toBe(13);
+  });
+  it('vale zero para Piloto sem Mecha', () => {
+    expect(forcaUnidade(unidade(null, piloto(9)))).toBe(0);
+  });
+  it('ignora Pilotos sem Mecha ao definir o Comandante', () => {
+    expect(nivelComandante([unidade(null, piloto(9)), unidade(mecha(2), piloto(3))])).toBe(3);
+  });
+});
+
+describe('dano e destruição', () => {
+  it('abaixo do Nível, a carta fica anexada', () => {
+    const u = unidade(mecha(5), piloto(3));
+    expect(aplicarDano(u, fogo(4)).impacto).toBe('dano');
+    expect(u.danos).toHaveLength(1);
+  });
+  it('igual ao Nível destrói o Mecha e expõe o Piloto', () => {
+    const u = unidade(mecha(5), piloto(3), [fogo(2)]);
+    const d = aplicarDano(u, fogo(3));
+    expect(d.impacto).toBe('mecha-destruido');
+    expect(d.fogo).toHaveLength(2);
+    expect(u).toMatchObject({ mecha: null, exposto: true, danos: [] });
+  });
+  it('igual ao dobro do Nível destrói também o Piloto', () => {
+    const u = unidade(mecha(5), piloto(3));
+    expect(aplicarDano(u, fogo(10)).impacto).toBe('mecha-e-piloto-destruidos');
+    expect(u.piloto).toBeNull();
+  });
+  it('qualquer carta elimina um Piloto exposto', () => {
+    const u = unidade(null, piloto(9));
+    expect(aplicarDano(u, fogo(1)).impacto).toBe('piloto-eliminado');
+  });
+});
+
+describe('anexar pilotos', () => {
+  it('ocupa um Mecha vazio e libera o espaço do Piloto', () => {
+    const j = jogador(unidade(mecha(5), null), unidade(null, piloto(3)));
+    expect(anexarPiloto(j, 'u-p3', 'u-m5')).toBeNull();
+    expect(j.base).toHaveLength(1);
+    expect(j.base[0]!.piloto!.id).toBe('p3');
+  });
+  it('troca os Pilotos de dois Mechas', () => {
+    const j = jogador(unidade(mecha(5), piloto(1)), unidade(mecha(6), piloto(2)));
+    anexarPiloto(j, 'u-m5', 'u-m6');
+    expect(j.base.map((u) => u.piloto!.id)).toEqual(['p2', 'p1']);
+  });
+  it('não aproveita a troca para recuperar uma unidade Destacada', () => {
+    const cansada = { ...unidade(mecha(5), piloto(1)), destacada: true };
+    const j = jogador(cansada, unidade(mecha(6), piloto(2)));
+    anexarPiloto(j, 'u-m5', 'u-m6');
+    expect(j.base.every((u) => u.destacada)).toBe(true);
+  });
+  it('recusa um Piloto que acabou de perder o Mecha', () => {
+    const j = jogador(unidade(mecha(5), null), { ...unidade(null, piloto(3)), exposto: true });
+    expect(anexarPiloto(j, 'u-p3', 'u-m5')).toBe('piloto-exposto');
+  });
+});
+
+describe('preparação', () => {
+  it('reembaralha o descarte quando o deck acaba', () => {
+    const pilha = { deck: [1], descarte: [2, 3] };
+    expect(comprar(pilha, 2, (x) => x)).toEqual([1, 2]);
+    expect(pilha).toEqual({ deck: [3], descarte: [] });
+  });
+  it.each([[2, 6], [3, 9], [4, 12]])('%i jogadores usam %i territórios', (n, total) => {
+    expect(criarTerritorios(n)).toHaveLength(total);
+  });
+});

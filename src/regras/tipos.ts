@@ -1,0 +1,148 @@
+/** Vocabulário do jogo. Os nomes seguem o manual de regras v1.0. */
+
+export type JogadorId = string;
+
+export type Arma = 'balistica' | 'energia' | 'missil';
+export type Cor = 'vermelho' | 'azul' | 'verde' | 'amarelo';
+
+export interface Mecha {
+  tipo: 'mecha';
+  id: string;
+  nome: string;
+  nivel: number;
+  armas: Arma[];
+}
+
+export interface Piloto {
+  tipo: 'piloto';
+  id: string;
+  nome: string;
+  nivel: number;
+  especialidade: Arma;
+}
+
+export interface Fogo {
+  tipo: 'fogo';
+  id: string;
+  nivel: number;
+}
+
+export interface Recurso {
+  tipo: 'recurso';
+  id: string;
+  valor: number;
+}
+
+export interface Territorio {
+  id: string;
+  nome: string;
+  cor: Cor;
+  nivel: number;
+  estrelas: number;
+}
+
+/**
+ * Espaço da Base. Com Mecha e Piloto é uma Unidade de Combate; também
+ * representa um Mecha vazio ou um Piloto sem Mecha.
+ */
+export interface Unidade {
+  id: string;
+  mecha: Mecha | null;
+  piloto: Piloto | null;
+  danos: Fogo[];
+  destacada: boolean;
+  /** Piloto que perdeu o Mecha: só volta a ser anexado no próximo turno do dono. */
+  exposto: boolean;
+}
+
+export interface TerritorioConquistado {
+  carta: Territorio;
+  /** Finais de turno do dono que faltam para o território poder ser atacado. */
+  protecao: number;
+}
+
+export interface Jogador {
+  id: JogadorId;
+  base: Unidade[];
+  recursos: Recurso[];
+  fogo: Fogo[];
+  territorios: TerritorioConquistado[];
+}
+
+export interface Pilha<T> {
+  deck: T[];
+  descarte: T[];
+}
+
+export type LinhaMercado = 'mecha' | 'piloto' | 'fogo';
+
+export interface Pilhas {
+  mecha: Pilha<Mecha>;
+  piloto: Pilha<Piloto>;
+  fogo: Pilha<Fogo>;
+  recurso: Pilha<Recurso>;
+}
+
+export interface Mercado {
+  mecha: (Mecha | null)[];
+  piloto: (Piloto | null)[];
+  fogo: (Fogo | null)[];
+}
+
+export type Lado = 'ataque' | 'defesa';
+
+export interface Alvo {
+  territorioId: string;
+  /** null quando o território é independente. */
+  dono: JogadorId | null;
+}
+
+export interface Combate {
+  alvo: Alvo;
+  territorio: Territorio;
+  jogadores: Record<Lado, JogadorId>;
+  unidades: Record<Lado, Unidade[]>;
+  /** Poder de Fogo revelado para um território independente; null usa a mão do defensor. */
+  fogoDefesa: Fogo[] | null;
+  vez: Lado;
+  passesSeguidos: number;
+}
+
+export interface ResultadoCombate {
+  territorio: string;
+  atacante: JogadorId;
+  defensor: JogadorId;
+  independente: boolean;
+  forcaAtaque: number;
+  forcaDefesa: number;
+  conquistado: boolean;
+  semDefesa: boolean;
+}
+
+export interface FimDeJogo {
+  motivo: 'estrelas' | 'territorios';
+  /** Mais de um id significa empate. */
+  vencedores: JogadorId[];
+}
+
+export interface Estado {
+  jogadores: Record<JogadorId, Jogador>;
+  pilhas: Pilhas;
+  mercado: Mercado;
+  independentes: Territorio[];
+  selecaoFeita: Record<JogadorId, boolean>;
+  mercadoRenovado: boolean;
+  /** As 2 cartas olhadas na ação Investimentos. */
+  investimento: Recurso[] | null;
+  alvo: Alvo | null;
+  /** Mechas vistos no Reconhecimento. Só o atacante enxerga. */
+  reconhecimento: Mecha[] | null;
+  /** Atacantes já declarados, enquanto o dono do território decide a defesa. */
+  atacantes: Unidade[];
+  combate: Combate | null;
+  ultimoCombate: ResultadoCombate | null;
+  registro: string[];
+}
+
+/** Embaralhador injetado, para que as regras não dependam do boardgame.io. */
+export type Embaralhar = <T>(cartas: T[]) => T[];
