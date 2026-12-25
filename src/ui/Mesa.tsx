@@ -8,8 +8,8 @@ import type {
   Combate, Estado, FimDeJogo, Fogo, Jogador, JogadorId, LinhaMercado, Unidade,
 } from '../regras/tipos';
 import { forcaUnidade, prontas, soma } from '../regras/unidades';
-import { estrelas } from '../regras/vitoria';
-import { Carta, CartaTerritorio, Estrelas, FichaUnidade, VagaVazia, Verso, type CartaDeMao } from './Cartas';
+import { estrelas, estrelasDosTerritorios } from '../regras/vitoria';
+import { Carta, CartaTerritorio, Estrelas, FichaUnidade, ItemConquista, VagaVazia, Verso, type CartaDeMao } from './Cartas';
 import { Ampliador } from './Ampliar';
 
 export interface PropsMesa {
@@ -149,7 +149,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
       ? 'Agora toque no Mecha que vai receber o Piloto.'
       : 'Toque em um Piloto e depois em um Mecha para anexar ou trocar. Se quiser, troque 1 carta do mercado.';
     acoes = <button className="principal" onClick={() => jogar('receberRecursos')}>
-      Receber {plural(1 + estrelas(eu), 'Recurso', 'Recursos')}</button>;
+      Receber {plural(1 + estrelasDosTerritorios(eu), 'Recurso', 'Recursos')}</button>;
   } else if (etapa === 'acao') {
     titulo = 'Escolha 1 ação';
     texto = custo > 0
@@ -236,6 +236,14 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
         <div className="acoes">{acoes}</div>
       </section>
 
+      {G.novasConquistas.length > 0 && (
+        <ul className="avisos">
+          {G.novasConquistas.map(({ jogador, conquista }) => (
+            <li key={conquista.id}><Estrelas n={1} /> {nomeJogador(jogador)} cumpriu a Conquista: {conquista.texto}.</li>
+          ))}
+        </ul>
+      )}
+
       {G.combate ? (
         <Arena G={G} combate={G.combate} ativo={visivel} carta={sel[0] ?? null}
           escolherCarta={(id) => setSel((s) => (s[0] === id ? [] : [id]))}
@@ -255,6 +263,11 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
                   </CartaTerritorio>
                 ))}
               </div>
+              <h3>Conquistas comuns <small>1 estrela para quem cumprir primeiro</small></h3>
+              <div className="conquistas">
+                {G.conquistas.length === 0 && <p>Todas foram cumpridas.</p>}
+                {G.conquistas.map((c) => <ItemConquista key={c.id} carta={c} />)}
+              </div>
             </section>
           )}
           <Mercado G={G} marcado={marcado}
@@ -267,6 +280,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
       <section className="minha-area">
         <h3>{nomeJogador(ator)} <Placar jogador={eu} /></h3>
         <Territorios jogador={eu} />
+        <Conquistas jogador={eu} mostrarSecreta={maoVisivel} />
         <div className="unidades">
           {eu.base.length === 0 && <p>Nenhuma unidade na Base.</p>}
           {eu.base.map((u) => (
@@ -294,6 +308,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
               <h3>{nomeJogador(id)} <Placar jogador={rival} /></h3>
               <Territorios jogador={rival} atacar={podeAtacar && custo === 0
                 ? (territorioId) => jogar('reconhecer', { territorioId, dono: id }) : undefined} />
+              <Conquistas jogador={rival} mostrarSecreta={false} />
               <div className="unidades">
                 {rival.base.map((u) => <FichaUnidade key={u.id} unidade={u} />)}
               </div>
@@ -338,6 +353,20 @@ function Territorios({ jogador, atacar }: {
           {atacar && protecao === 0 && <button onClick={() => atacar(carta.id)}>Atacar</button>}
         </CartaTerritorio>
       ))}
+    </div>
+  );
+}
+
+function Conquistas({ jogador, mostrarSecreta }: { jogador: Jogador; mostrarSecreta: boolean }) {
+  const { conquistas, secreta } = jogador;
+  if (conquistas.length === 0 && !secreta) return null;
+  return (
+    <div className="conquistas">
+      {secreta && (
+        <ItemConquista carta={mostrarSecreta ? secreta : 'oculta'}
+          rotulo={mostrarSecreta ? 'Seu objetivo secreto' : 'Objetivo secreto'} />
+      )}
+      {conquistas.map((c) => <ItemConquista key={c.id} carta={c} rotulo="Cumprida: +1 estrela" />)}
     </div>
   );
 }
@@ -434,6 +463,7 @@ function Fim({ G, ctx, fim, novaPartida }: Props & { fim: FimDeJogo }) {
           <div key={id} className="rival">
             <h3>{nomeJogador(id)} <Estrelas n={estrelas(G.jogadores[id]!)} /></h3>
             <Territorios jogador={G.jogadores[id]!} />
+            <Conquistas jogador={{ ...G.jogadores[id]!, secreta: null }} mostrarSecreta={false} />
           </div>
         ))}
       </section>

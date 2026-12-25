@@ -16,6 +16,14 @@ funcionar. Todas podem mudar.
 | Reconhecimento contra Facção | Mostra o deck de Mechas, que não participa da defesa | Segue o texto do manual | `reconhecer` |
 | Dano em territórios | Citado em Poder de Fogo e Reparos, ausente na seção Combate | Só unidades recebem Dano | `disparar` |
 | Troca de Pilotos | Livre no Reagrupamento | Trocar não recupera unidade Destacada | `anexarPiloto` |
+| Momento das Conquistas | "Ao atender os requisitos" | Verifica sozinho no início do turno, após compras e após combates; não espera o jogador pedir | `verificarConquistas` |
+| Conquista comum cumprida | Não diz se é reposta | Não é reposta | `entregarConquistas` |
+| Dois jogadores cumprem juntos | Não diz | Prioridade do jogador da vez, depois sentido horário | `entregarConquistas` |
+| Conquistas de cor ausente | Só manda remover as 3+ e 4+ | Remove também as cores fora da partida, que seriam impossíveis | `src/dados/conquistas.ts` |
+| Conquistas 1 a 5 e 15 ("conquistar") | Não diz se vale território já perdido | É preciso ter os territórios ao mesmo tempo | `src/regras/conquistas.ts` |
+| Conquistas 9 e 10 ("onde haja") | Não diz de que lado | Vale nível 10 de qualquer lado, desde o início do combate | `src/regras/conquistas.ts` |
+| Quem controla a defesa de território independente | Não diz se acumula feitos | Não acumula: só contam combates com unidades próprias | `feitosDoCombate` |
+| Recursos por estrela | "Nos seus territórios" | Estrelas de Conquistas não geram Recursos | `src/regras/vitoria.ts` |
 | Pontos de Vitória | Não define | Pontos = estrelas | `src/regras/vitoria.ts` |
 | Desempate | Não define | Mais territórios; persistindo, empate | `src/regras/vitoria.ts` |
 
@@ -23,12 +31,15 @@ funcionar. Todas podem mudar.
 
 - O ícone de munição está em 3 Mechas e em nenhum Piloto; o de canhão, em 5 Pilotos e em nenhum Mecha. **Decidido por
   Estevam em 25/12/2026:** são a mesma arma e dão o bônus. Falta igualar o desenho nas cartas.
+- **Equilíbrio:** Titan, Aegis e Echo Runner somam 21 pontos e têm os 8 ícones de arma. Dá para cumprir a Conquista 13 já
+  na seleção inicial, se os três estiverem no mercado.
+- As Conquistas 16 e 17 dependem de Melhorias e Ranking e ficam fora do deck até essa etapa.
 - As cartas de Ranking "Ataque mortal" e "Planejamento" não têm regra no manual.
 - A arte do piloto Rhys Calder traz "IRHYS CALDER".
 
 ## Ainda fora do protótipo
 
-Missões, Melhorias, Ranking, Conquistas e o Império. As Missões e o modo solo dependem de decisões de regra:
+Missões, Melhorias, Ranking e o Império. As Missões e o modo solo dependem de decisões de regra:
 
 - **Acervo da Missão:** o preparo embaralha as cartas, mas o combate pede os Pilotos já anexados. Quem fica com quem?
 - **Modo solo:** quem controla a defesa, se não há jogador à esquerda? Quantos territórios entram em jogo?

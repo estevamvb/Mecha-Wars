@@ -3,7 +3,7 @@ import { comprar } from './pilhas';
 import type {
   Alvo, Combate, Embaralhar, Estado, Fogo, JogadorId, Lado, ResultadoCombate, Territorio, Unidade,
 } from './tipos';
-import { aplicarDano, forcaUnidade, unidadeDeMecha } from './unidades';
+import { aplicarDano, bonusEspecialidade, forcaUnidade, unidadeDeMecha } from './unidades';
 
 export const outroLado = (lado: Lado): Lado => (lado === 'ataque' ? 'defesa' : 'ataque');
 
@@ -35,6 +35,8 @@ export function iniciarCombate(
     atacantes: Unidade[]; defensores: Unidade[]; fogoDefesa: Fogo[] | null },
 ): Combate {
   const { atacantes, defensores } = dados;
+  const todas = [...atacantes, ...defensores];
+  const semFeitos = () => ({ mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0 });
   G.combate = {
     alvo: dados.alvo,
     territorio: dados.territorio,
@@ -44,6 +46,12 @@ export function iniciarCombate(
     // Empate no nível do Comandante: o defensor começa.
     vez: nivelComandante(atacantes) > nivelComandante(defensores) ? 'ataque' : 'defesa',
     passesSeguidos: 0,
+    presentes: {
+      mechas: todas.flatMap((u) => u.mecha?.nivel ?? []),
+      pilotos: todas.flatMap((u) => u.piloto?.nivel ?? []),
+    },
+    especialistasNoAtaque: atacantes.filter((u) => bonusEspecialidade(u) > 0).length,
+    feitos: { ataque: semFeitos(), defesa: semFeitos() },
   };
   return G.combate;
 }
@@ -76,6 +84,10 @@ export function disparar(G: Estado, c: Combate, cartaId: string, alvoId: string)
   const nomeAlvo = (alvo.mecha ?? alvo.piloto)!.nome;
   mao.splice(indice, 1);
   const d = aplicarDano(alvo, carta);
+  const feitos = c.feitos[c.vez];
+  feitos.fogoUsado += carta.nivel;
+  if (d.mecha) feitos.mechasDestruidos.push(d.mecha.nivel);
+  if (d.piloto) feitos.pilotosEliminados.push(d.piloto.nivel);
   G.pilhas.fogo.descarte.push(...d.fogo);
   if (d.mecha) G.pilhas.mecha.descarte.push(d.mecha);
   if (d.piloto) G.pilhas.piloto.descarte.push(d.piloto);

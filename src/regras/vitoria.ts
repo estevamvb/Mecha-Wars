@@ -1,8 +1,13 @@
 import { REGRAS } from './config';
 import type { Estado, FimDeJogo, Jogador } from './tipos';
 
-export const estrelas = (jogador: Jogador): number =>
+/** Só estas geram Recursos na Fase de Recursos. */
+export const estrelasDosTerritorios = (jogador: Jogador): number =>
   jogador.territorios.reduce((total, t) => total + t.carta.estrelas, 0);
+
+/** Total para a vitória: territórios e Conquistas (1 estrela cada). */
+export const estrelas = (jogador: Jogador): number =>
+  estrelasDosTerritorios(jogador) + jogador.conquistas.length;
 
 /** Verificação de Vitória, no fim do Reagrupamento. */
 export function verificarVitoria(G: Estado): FimDeJogo | null {

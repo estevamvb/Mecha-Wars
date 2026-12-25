@@ -53,6 +53,13 @@ export interface Territorio {
   estrelas: number;
 }
 
+export interface Conquista {
+  id: string;
+  imagem: string;
+  numero: number;
+  texto: string;
+}
+
 /**
  * Espaço da Base. Com Mecha e Piloto é uma Unidade de Combate; também
  * representa um Mecha vazio ou um Piloto sem Mecha.
@@ -79,6 +86,10 @@ export interface Jogador {
   recursos: Recurso[];
   fogo: Fogo[];
   territorios: TerritorioConquistado[];
+  /** Conquistas cumpridas, abertas na mesa. */
+  conquistas: Conquista[];
+  /** Objetivo secreto; null depois de cumprido e 'oculta' na visão dos rivais. */
+  secreta: Conquista | 'oculta' | null;
 }
 
 export interface Pilha<T> {
@@ -109,6 +120,13 @@ export interface Alvo {
   dono: JogadorId | null;
 }
 
+/** O que um lado causou ao outro durante o combate. */
+export interface FeitosDoLado {
+  mechasDestruidos: number[];
+  pilotosEliminados: number[];
+  fogoUsado: number;
+}
+
 export interface Combate {
   alvo: Alvo;
   territorio: Territorio;
@@ -118,6 +136,10 @@ export interface Combate {
   fogoDefesa: Fogo[] | null;
   vez: Lado;
   passesSeguidos: number;
+  /** Dados para as Conquistas. */
+  presentes: { mechas: number[]; pilotos: number[] };
+  especialistasNoAtaque: number;
+  feitos: Record<Lado, FeitosDoLado>;
 }
 
 export interface ResultadoCombate {
@@ -142,6 +164,10 @@ export interface Estado {
   pilhas: Pilhas;
   mercado: Mercado;
   independentes: Territorio[];
+  /** Conquistas comuns ainda disponíveis. */
+  conquistas: Conquista[];
+  /** Conquistas entregues neste turno, para aviso na mesa. */
+  novasConquistas: { jogador: JogadorId; conquista: Conquista }[];
   selecaoFeita: Record<JogadorId, boolean>;
   mercadoRenovado: boolean;
   /** As 2 cartas olhadas na ação Investimentos. */

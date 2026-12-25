@@ -14,7 +14,8 @@ export function visaoDoJogador(
     jogadores: Object.fromEntries(
       Object.entries(G.jogadores).map(([id, j]) => [
         id,
-        id === jogadorId ? j : { ...j, recursos: ocultar(j.recursos), fogo: ocultar(j.fogo) },
+        id === jogadorId ? j : { ...j, recursos: ocultar(j.recursos), fogo: ocultar(j.fogo),
+          secreta: j.secreta && 'oculta' as const },
       ]),
     ),
     pilhas: {

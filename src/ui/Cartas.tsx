@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { Arma, Fogo, Mecha, Piloto, Recurso, Territorio, Unidade } from '../regras/tipos';
+import type { Arma, Conquista, Fogo, Mecha, Piloto, Recurso, Territorio, Unidade } from '../regras/tipos';
 import { bonusEspecialidade, ehUnidadeDeCombate, forcaUnidade, mesmaArma, soma } from '../regras/unidades';
-import { BotaoAmpliar, urlCarta, urlIcone, type Figura } from './Ampliar';
+import { BotaoAmpliar, useAmpliar, urlCarta, urlIcone, type Figura } from './Ampliar';
 
 /** Descrição do desenho de cada ícone; o manual não dá nomes às armas. */
 const NOME_ARMA: Record<Arma, string> = {
@@ -90,6 +90,20 @@ export function CartaTerritorio({ carta, protegido = false, children }: {
       {protegido && <small>Protegido</small>}
       {children}
     </div>
+  );
+}
+
+/** Conquista em linha: miniatura e texto, que na carta ficaria pequeno demais. */
+export function ItemConquista({ carta, rotulo }: { carta: Conquista | 'oculta'; rotulo?: string }) {
+  const ampliar = useAmpliar();
+  if (carta === 'oculta') {
+    return <div className="conquista"><Arte imagem="verso-conquista" /><span>{rotulo}</span></div>;
+  }
+  return (
+    <button className="conquista" onClick={() => ampliar([{ imagem: carta.imagem, descricao: `Conquista: ${carta.texto}` }])}>
+      <Arte imagem={carta.imagem} />
+      <span>{rotulo && <small>{rotulo}</small>}{carta.texto}</span>
+    </button>
   );
 }
 

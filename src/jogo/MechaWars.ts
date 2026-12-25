@@ -1,17 +1,19 @@
 import type { Game, LongFormMove, MoveFn } from 'boardgame.io';
 import { INVALID_MOVE } from 'boardgame.io/core';
 import { criarFogo, criarMechas, criarPilotos, criarRecursos, criarTerritorios } from '../dados/cartas';
+import { criarConquistas } from '../dados/conquistas';
 import {
   conquistar, devolverAtacantes, disparar, encerrarCombate, fogoDoLado, iniciarCombate, outroLado,
   passar, sacarDefensores, terminou, territorioDoAlvo,
 } from '../regras/combate';
+import { entregarConquistas, feitosDoCombate, type Feito } from '../regras/conquistas';
 import { REGRAS } from '../regras/config';
 import { comprar, garantir, reporMercado } from '../regras/pilhas';
 import type {
   Alvo, Estado, Jogador, JogadorId, LinhaMercado, Mecha, Piloto, Fogo, Unidade,
 } from '../regras/tipos';
-import { anexarPiloto, prontas, soma, unidadeDeMecha, unidadeDePiloto } from '../regras/unidades';
-import { estrelas, verificarVitoria } from '../regras/vitoria';
+import { anexarPiloto, bonusEspecialidade, prontas, soma, unidadeDeMecha, unidadeDePiloto } from '../regras/unidades';
+import { estrelasDosTerritorios, verificarVitoria } from '../regras/vitoria';
 import { visaoDoJogador } from './visao';
 
 /**
@@ -80,6 +82,15 @@ function retirarDaBase(jogador: Jogador, unidades: Unidade[]): void {
   jogador.base = semEstas(jogador.base, unidades.map((u) => u.id));
 }
 
+/** Verifica as Conquistas de todos, a partir do jogador da vez, e registra as cumpridas. */
+function verificarConquistas({ G, ctx }: Pick<Contexto, 'G' | 'ctx'>, feitos: Feito[] = []): void {
+  const ordem = ctx.playOrder.map((_, i) => ctx.playOrder[(ctx.playOrderPos + i) % ctx.numPlayers]!);
+  for (const entrega of entregarConquistas(G, ordem, feitos)) {
+    G.novasConquistas.push(entrega);
+    G.registro.push(`${nomeJogador(entrega.jogador)} cumpriu a Conquista: ${entrega.conquista.texto}.`);
+  }
+}
+
 /** Passa a vez no combate, ou o encerra e segue para o Reagrupamento. */
 function continuarCombate(c: Contexto): void {
   const { G, ctx } = c;
@@ -94,7 +105,8 @@ function continuarCombate(c: Contexto): void {
     }
     passar(combate);
   }
-  encerrarCombate(G, combate, ctx.numPlayers);
+  const { conquistado } = encerrarCombate(G, combate, ctx.numPlayers);
+  verificarConquistas(c, feitosDoCombate(combate, conquistado));
   G.alvo = null;
   irPara(c, 'reagrupamento');
 }
@@ -130,7 +142,7 @@ const renovarMercado = jogada(({ G, random }, linha: LinhaMercado, cartaId: stri
 const receberRecursos = jogada((c) => {
   const { G, random, playerID } = c;
   const jogador = G.jogadores[playerID]!;
-  const cartas = comprar(G.pilhas.recurso, 1 + estrelas(jogador), random.Shuffle);
+  const cartas = comprar(G.pilhas.recurso, 1 + estrelasDosTerritorios(jogador), random.Shuffle);
   jogador.recursos.push(...cartas);
   G.registro.push(`${nomeJogador(playerID)} recebeu ${cartas.length} carta(s) de Recursos.`);
   irPara(c, 'acao');
@@ -171,6 +183,7 @@ const comprarNoMercado = jogada((c, selecao: Selecao, pagamentoIds: string[]) =>
   G.pilhas.recurso.descarte.push(...pagamento);
   retirarDoMercado(G, jogador, pedido);
   G.registro.push(`${nomeJogador(playerID)} gastou ${pedido.custo} no Mercado.`);
+  verificarConquistas(c);
   irPara(c, 'reagrupamento');
 });
 
@@ -251,6 +264,12 @@ const defender = jogada((c, unidadeIds: string[]) => {
       forcaAtaque: 0, forcaDefesa: 0, conquistado: true, semDefesa: true,
     };
     G.registro.push(`${nomeJogador(playerID)} entregou ${territorio.nome} sem combate.`);
+    // Tomar o território conta, mas não houve combate a vencer.
+    verificarConquistas(c, [{
+      jogador: atacante, venceu: false, tomouDeRival: true, mechasPresentes: [], pilotosPresentes: [],
+      mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0,
+      especialistasNoAtaque: atacantes.filter((u) => bonusEspecialidade(u) > 0).length,
+    }]);
     irPara(c, 'reagrupamento');
     return;
   }
@@ -327,7 +346,7 @@ export const MechaWars: Game<Estado> = {
     const vagas = () => Array<null>(REGRAS.vagasMercado).fill(null);
     const G: Estado = {
       jogadores: Object.fromEntries(
-        ctx.playOrder.map((id) => [id, { id, base: [], recursos: [], fogo: [], territorios: [] }]),
+        ctx.playOrder.map((id) => [id, { id, base: [], recursos: [], fogo: [], territorios: [], conquistas: [], secreta: null }]),
       ),
       pilhas: {
         mecha: { deck: random.Shuffle(criarMechas()), descarte: [] },
@@ -337,6 +356,8 @@ export const MechaWars: Game<Estado> = {
       },
       mercado: { mecha: vagas(), piloto: vagas(), fogo: vagas() },
       independentes: criarTerritorios(ctx.numPlayers, random.Shuffle),
+      conquistas: [],
+      novasConquistas: [],
       selecaoFeita: Object.fromEntries(ctx.playOrder.map((id) => [id, false])),
       mercadoRenovado: false,
       investimento: null,
@@ -372,6 +393,13 @@ export const MechaWars: Game<Estado> = {
       },
     },
     guerra: {
+      // Passos 6 e 7 da preparação: as Conquistas só aparecem depois da seleção inicial.
+      onBegin: ({ G, ctx, random }) => {
+        const cores = [...new Set(G.independentes.map((t) => t.cor))];
+        const deck = random.Shuffle(criarConquistas(ctx.numPlayers, cores));
+        for (const id of ctx.playOrder) G.jogadores[id]!.secreta = deck.pop() ?? null;
+        G.conquistas = deck.splice(0, ctx.numPlayers + 1);
+      },
       turn: {
         order: {
           first: () => 0,
@@ -385,7 +413,9 @@ export const MechaWars: Game<Estado> = {
           }
           G.mercadoRenovado = false;
           G.ultimoCombate = null;
+          G.novasConquistas = [];
           reporMercado(G, random.Shuffle);
+          verificarConquistas({ G, ctx });
         },
         stages: {
           preparacao: { moves: { anexar, renovarMercado, receberRecursos } },
