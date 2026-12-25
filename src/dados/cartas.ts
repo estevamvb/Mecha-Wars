@@ -75,7 +75,7 @@ export const criarMechas = (): Mecha[] =>
 export const criarPilotos = (): Piloto[] =>
   PILOTOS.map(([nivel, nome, especialidade]) => {
     const id = `piloto-${nivel}-${nome.toLowerCase().replace(' ', '-')}`;
-    return { tipo: 'piloto' as const, id, imagem: id, nome, nivel, especialidade };
+    return { tipo: 'piloto' as const, id, imagem: id, nome, nivel, especialidade, ranking: [] };
   });
 
 export const criarFogo = (): Fogo[] =>

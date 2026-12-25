@@ -97,7 +97,7 @@ describe('efeitos', () => {
     const p = duelo([com(A(), 'pem'), unidade(mecha(2), piloto(1))], [fogo(1), fogo(4)],
       [unidade(mecha(3), piloto(8)), unidade(mecha(4), piloto(2))], [fogo(2)]);
     const c = p.G.combate!;
-    expect(forcaTotal(c, 'defesa')).toBe(6 + c.territorio.nivel);
+    expect(forcaTotal(c, 'defesa')).toBe(6 + c.territorio!.nivel);
     expect(forcaTotal(c, 'ataque')).toBe(15 + 3);
   });
   it('Cadência mantém a vez com cartas baixas; encerrar a sequência não é passe', () => {

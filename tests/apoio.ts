@@ -6,7 +6,7 @@ import type { Estado, Fogo, Mecha, Piloto, Recurso, Unidade } from '../src/regra
 export const mecha = (nivel: number, id = `m${nivel}`): Mecha =>
   ({ tipo: 'mecha', id, imagem: '', nome: id, nivel, armas: ['misseis'] });
 export const piloto = (nivel: number, id = `p${nivel}`, combina = false): Piloto =>
-  ({ tipo: 'piloto', id, imagem: '', nome: id, nivel, especialidade: combina ? 'misseis' : 'lanca' });
+  ({ tipo: 'piloto', id, imagem: '', nome: id, nivel, especialidade: combina ? 'misseis' : 'lanca', ranking: [] });
 export const fogo = (nivel: number, id = `f${nivel}`): Fogo => ({ tipo: 'fogo', id, imagem: '', nivel });
 export const recurso = (valor: number, id = `r${valor}`): Recurso => ({ tipo: 'recurso', id, imagem: '', valor });
 export const unidade = (m: Mecha | null, p: Piloto | null, danos: Fogo[] = []): Unidade =>
@@ -17,6 +17,8 @@ export function partida(numPlayers: number, seed: string, preparar?: (G: Estado)
   const game = preparar
     ? { ...MechaWars, setup: (...a: Parameters<NonNullable<typeof MechaWars.setup>>) => {
         const G = MechaWars.setup!(...a);
+        // Sem Missão, os decks ficam como o teste os preparou; quem testa Missões repõe a carta.
+        G.pilhas.missao.deck = [];
         preparar(G);
         return G;
       } }

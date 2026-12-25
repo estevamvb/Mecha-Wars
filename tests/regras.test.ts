@@ -8,7 +8,7 @@ import { anexarPiloto, aplicarDano, bonusEspecialidade, forcaUnidade } from '../
 import { fogo, mecha, piloto, unidade } from './apoio';
 
 const jogador = (...base: Jogador['base']): Jogador =>
-  ({ id: '0', base, recursos: [], fogo: [], territorios: [], conquistas: [], secreta: null });
+  ({ id: '0', base, recursos: [], fogo: [], territorios: [], missoes: [], conquistas: [], secreta: null });
 
 describe('força de combate', () => {
   it('soma Mecha e Piloto e subtrai o Dano', () => {

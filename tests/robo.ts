@@ -1,4 +1,5 @@
-import { fogoDoLado, outroLado, podeUsar, recuperaveis } from '../src/regras/combate';
+import { especiais, fogoDoLado, ladoQueAge, outroLado, podeUsar, recuperaveis } from '../src/regras/combate';
+import { atendeRequisito } from '../src/regras/missoes';
 import { tamanhoMao } from '../src/jogo/MechaWars';
 import { ehUnidadeDeCombate, forcaUnidade, podeReceber, prontas, soma } from '../src/regras/unidades';
 import type { Partida } from './apoio';
@@ -56,6 +57,14 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
         const alvo = alvos[Math.floor(rnd() * alvos.length)];
         if (alvo && jogar('reconhecer', { territorioId: alvo.territorioId, dono: alvo.dono })) return true;
       }
+      const missao = G.missao?.carta;
+      if (missao) {
+        const aptas = prontas(eu).filter((u) => atendeRequisito(missao, u))
+          .slice(0, Math.min(eu.fogo.length, missao.maxMechas ?? Infinity));
+        if (aptas.length > 0 && (forca(aptas) + soma(eu.fogo) / 2 > missao.unidades * 11 || rnd() < 0.05)) {
+          return jogar('investirEmMissao', aptas.map((u) => u.id));
+        }
+      }
       // Compra várias cartas de uma vez, sempre a maior da linha que mais falta.
       let caixa = eu.recursos.reduce((t, r) => t + r.valor, 0);
       const tenho = {
@@ -107,6 +116,19 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
       return jogar('defender', rnd() < 0.2 ? [] : prontas(eu).map((u) => u.id));
     case 'combate': {
       const c = G.combate!;
+      if (c.disparo) {
+        const meuLado = ladoQueAge(c);
+        if (c.disparo.alvoId === null) {
+          const alvo = c.unidades[meuLado].find((u) => podeReceber(u, c.disparo!.carta))!;
+          return jogar('escolherAlvo', alvo.id);
+        }
+        return jogar('interceptar', rnd() < 0.7 ? fogoDoLado(G, c, meuLado)[0]!.id : null);
+      }
+      const especial = especiais(G, c, c.vez)[0];
+      if (especial && rnd() < 0.7) {
+        return jogar('usarHabilidade', especial.efeito, especial.unidadeId, especial.alvos[0],
+          fogoDoLado(G, c, c.vez).slice(0, especial.custo).map((f) => f.id));
+      }
       const volta = recuperaveis(G, c, c.vez)[0];
       if (volta && rnd() < 0.5) return jogar('recuperarFogo', volta.id);
       const inimigos = c.unidades[outroLado(c.vez)];
@@ -115,6 +137,8 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
       const alvo = alvos[Math.floor(rnd() * alvos.length)];
       return carta && alvo && rnd() > 0.1 ? jogar('jogarFogo', carta.id, alvo.id) : jogar('passarFogo');
     }
+    case 'promocao':
+      return jogar('promoverPiloto', G.promocao!.unidadeIds.at(-1));
     case 'reagrupamento': {
       const excesso = tamanhoMao(eu) - 10;
       if (excesso > 0) return jogar('descartar', [...eu.recursos, ...eu.fogo].slice(0, excesso).map((x) => x.id));

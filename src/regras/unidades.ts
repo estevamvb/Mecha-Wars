@@ -1,5 +1,5 @@
 import { PROVISORIO } from './config';
-import type { Arma, EfeitoMelhoria, Fogo, Jogador, Mecha, Melhoria, Piloto, Unidade } from './tipos';
+import type { Arma, EfeitoMelhoria, EfeitoRanking, Fogo, Jogador, Lado, Mecha, Melhoria, Piloto, Unidade } from './tipos';
 
 export const soma = (cartas: { nivel: number }[]): number =>
   cartas.reduce((total, carta) => total + carta.nivel, 0);
@@ -33,6 +33,15 @@ export const bonusEspecialidade = (u: Unidade): number =>
 export const tem = (u: Unidade, efeito: EfeitoMelhoria): number =>
   u.mecha ? u.melhorias.filter((m) => m.efeito === efeito).length : 0;
 
+/** Quantas cópias de um Ranking estão ativas. Sem Mecha, o Piloto não usa habilidades. */
+export const habilidade = (u: Unidade, efeito: EfeitoRanking): number =>
+  u.mecha && u.piloto ? u.piloto.ranking.filter((r) => r.efeito === efeito).length : 0;
+
+/** Nível do Piloto com o Ranking. As Táticas só contam no lado certo do combate. */
+export const nivelDoPiloto = (u: Unidade, lado?: Lado): number =>
+  (u.piloto?.nivel ?? 0) + 2 * habilidade(u, 'experiencia') +
+  4 * (lado === 'ataque' ? habilidade(u, 'ofensiva') : lado === 'defesa' ? habilidade(u, 'defensiva') : 0);
+
 /** Dano que destrói o Mecha: o Nível mais as Blindagens. */
 export const resistencia = (u: Unidade): number =>
   (u.mecha?.nivel ?? 0) + 4 * tem(u, 'blindagem4') + 8 * tem(u, 'blindagem8');
@@ -44,9 +53,9 @@ export const podeReceber = (u: Unidade, carta: Fogo): boolean => carta.nivel > 5
  * Mecha + Piloto − Dano + Bônus. Piloto sem Mecha vale zero. Com Blindagem o Dano pode
  * passar do Nível; o Mecha então vale zero, sem descontar do Piloto.
  */
-export const forcaUnidade = (u: Unidade): number =>
+export const forcaUnidade = (u: Unidade, lado?: Lado): number =>
   u.mecha && u.piloto
-    ? Math.max(0, u.mecha.nivel - soma(u.danos)) + u.piloto.nivel + bonusEspecialidade(u)
+    ? Math.max(0, u.mecha.nivel - soma(u.danos)) + nivelDoPiloto(u, lado) + bonusEspecialidade(u)
     : 0;
 
 export type ErroAnexar = 'inexistente' | 'mesma' | 'sem-piloto' | 'sem-mecha' | 'piloto-exposto';
@@ -103,9 +112,13 @@ export function aplicarDano(alvo: Unidade, carta: Fogo): Destrocos {
   const limite = resistencia(alvo);
   if (dano < limite) return { impacto: 'dano', mecha: null, piloto: null, fogo: [], melhorias: [] };
 
-  const { mecha, danos, melhorias } = alvo;
   // A Blindagem protege também o Piloto: o dobro é o da resistência total.
-  const levaPiloto = dano >= limite * 2;
+  return destruir(alvo, dano >= limite * 2);
+}
+
+/** Destrói o Mecha do alvo. Se o Piloto sobreviver, fica exposto. */
+export function destruir(alvo: Unidade, levaPiloto = false): Destrocos {
+  const { mecha, danos, melhorias } = alvo;
   const piloto = levaPiloto ? alvo.piloto : null;
   alvo.mecha = null;
   alvo.danos = [];

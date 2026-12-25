@@ -1,4 +1,4 @@
-import type { Embaralhar, Estado, Pilha } from './tipos';
+import type { Embaralhar, Estado, Pilha, Pilhas, Piloto, Unidade } from './tipos';
 
 /** Garante `n` cartas no deck, reembaralhando o descarte por baixo se faltar. */
 export function garantir<T>(pilha: Pilha<T>, n: number, embaralhar: Embaralhar): void {
@@ -11,6 +11,20 @@ export function garantir<T>(pilha: Pilha<T>, n: number, embaralhar: Embaralhar):
 export function comprar<T>(pilha: Pilha<T>, n: number, embaralhar: Embaralhar): T[] {
   garantir(pilha, n, embaralhar);
   return pilha.deck.splice(0, n);
+}
+
+/** Um Piloto eliminado devolve suas cartas de Ranking. */
+export function descartarPiloto(pilhas: Pilhas, piloto: Piloto): void {
+  pilhas.ranking.descarte.push(...piloto.ranking);
+  piloto.ranking = [];
+  pilhas.piloto.descarte.push(piloto);
+}
+
+export function descartarUnidade(pilhas: Pilhas, u: Unidade): void {
+  if (u.mecha) pilhas.mecha.descarte.push(u.mecha);
+  if (u.piloto) descartarPiloto(pilhas, u.piloto);
+  pilhas.fogo.descarte.push(...u.danos);
+  pilhas.melhoria.descarte.push(...u.melhorias);
 }
 
 export function reporMercado(G: Estado, embaralhar: Embaralhar): void {

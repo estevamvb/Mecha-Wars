@@ -33,6 +33,20 @@ funcionar. Todas podem mudar.
 | Cadência aprimorada | "Em sequência" | Encerrar a sequência passa a vez, mas não conta como passe | `disparar` |
 | Alcance aprimorado | "Antes de iniciar o combate" | 1 carta por cópia; depois vale a ordem normal do Comandante | `iniciarCombate` |
 | Corpo a corpo | "Recupere 1 carta que tenha jogado" | Vale para carta no descarte ou anexada a um inimigo; nesse caso, o Dano sai com ela | `recuperaveis` |
+| Pares do Acervo | Não diz; Estevam explicou que se formam ao investir, como no território independente | As cartas saem do Acervo já preparado, 1º Mecha com 1º Piloto, na ordem de revelação. **Aguarda confirmação:** a alternativa é sacar dos decks na hora | `formarDefensores` |
+| Revelar carta do Acervo | "À sua escolha" | Automático no início do turno: as cartas ocultas são iguais para quem escolhe | `avancarMissao` |
+| Limite de Mechas na Missão | Só no ataque a território e na referência rápida | Também vale: Mechas enviados até o número de Poder de Fogo na mão | `investirEmMissao` |
+| Interceptação | "1 Poder de Fogo por mecha" | Limita só quem investe, pelo número de Mechas enviados; conta também cartas gastas em habilidades | `cartasRestantes` |
+| Estrelas de Missão | "Para a contagem de Estrelas" | Contam para a vitória, mas não geram Recursos | `src/regras/vitoria.ts` |
+| Quem recebe Ranking | "Um piloto do time vencedor" | Qualquer Piloto sobrevivente do combate, mesmo exposto; a carta é vista antes da escolha. Quem só controlou a defesa não recebe | `prepararPromocao` |
+| Quantos Rankings por Piloto | Não diz | Sem limite; cópias somam | `habilidade` |
+| Piloto sem Mecha | Vale zero | Também não usa habilidades | `habilidade` |
+| "Nível +2" e "+4" | Não diz o alcance | Contam na força e na escolha do Comandante; as Conquistas usam o nível impresso | `nivelDoPiloto` |
+| Manobras evasivas | "Descarte imediatamente" | Automático, e antes de Interceptar | `mirar` |
+| Liderança | "Escolha sempre os alvos" | Vale para cartas disparadas; não muda o alvo das habilidades que descartam cartas | `disparar` |
+| Ataque coordenado, Morte vinda do céu e Ataque mortal | Não diz quando | Ocupam a vez, no lugar de um disparo; ignoram o limite de nível e o Escudo; o Piloto do Mecha destruído fica exposto | `usarEspecial` |
+| Mecha do Ataque mortal | "Pertencerá ao jogador que vencer" | Mantém Danos e Melhorias; se a defesa de um território ou Missão vencer, vai ao descarte | `encerrarCombate` |
+| Conquista 18 | "Utilizar 30 ou mais níveis" | Conta só cartas disparadas, não as gastas em habilidades | `disparar` |
 | Pontos de Vitória | Não define | Pontos = estrelas | `src/regras/vitoria.ts` |
 | Desempate | Não define | Mais territórios; persistindo, empate | `src/regras/vitoria.ts` |
 
@@ -42,15 +56,23 @@ funcionar. Todas podem mudar.
   Estevam em 25/12/2026:** são a mesma arma e dão o bônus. Falta igualar o desenho nas cartas.
 - **Equilíbrio:** Titan, Aegis e Echo Runner somam 21 pontos e têm os 8 ícones de arma. Dá para cumprir a Conquista 13 já
   na seleção inicial, se os três estiverem no mercado.
-- A Conquista 17 depende do Ranking e fica fora do deck até essa etapa.
-- As cartas de Ranking "Ataque mortal" e "Planejamento" não têm regra no manual.
 - A arte do piloto Rhys Calder traz "IRHYS CALDER".
+
+## Divergências da planilha `Cartas.xlsx` (recebida em 25/12/2026)
+
+| Ponto | Planilha | O que o protótipo faz |
+| --- | --- | --- |
+| Táticas ofensivas e defensivas | +3 na aba Cartas, +4 na aba Ranking | +4, como na arte e no manual |
+| Blindagem nível 2 | +6 na aba Cartas, +8 na aba Melhorias | +8, como no manual |
+| Conquistas 9 e 10 | "Contra um jogador que possua" nível 10 | Segue a carta impressa: "onde haja", de qualquer lado |
+| Escolta | "Número máximo de mechas: 2" | 2 ou menos; o ícone "<2" da carta sugere só 1 |
+| Aba "Últimas alterações de regras" | Espólios, ataque sincronizado, produção pelo mercado, Piloto morre com o Mecha, setup de 6 cartas | Não adota: contradizem o manual. Aguarda decisão de Estevam |
+
+A aba "Mechas vs Ícones" confere com as armas dos 10 Mechas em `src/dados/cartas.ts`.
 
 ## Ainda fora do protótipo
 
-Missões, Ranking e o Império. As Missões e o modo solo dependem de decisões de regra:
+O Império (modos solo e cooperativo), que depende de decisões de regra:
 
-- **Acervo da Missão:** o preparo embaralha as cartas, mas o combate pede os Pilotos já anexados. Quem fica com quem?
 - **Modo solo:** quem controla a defesa, se não há jogador à esquerda? Quantos territórios entram em jogo?
 - **Império na defesa:** usa Poder de Fogo? Quantas cartas?
-- **Escolta:** o ícone "<2" deve ser "2 ou menos"?

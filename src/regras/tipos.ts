@@ -26,6 +26,21 @@ export interface Piloto {
   nome: string;
   nivel: number;
   especialidade: Arma;
+  /** Cartas de Ranking anexadas; acompanham o Piloto até ele ser eliminado. */
+  ranking: Ranking[];
+}
+
+export type EfeitoRanking =
+  | 'experiencia' | 'ofensiva' | 'defensiva' | 'manobras' | 'interceptar' | 'lideranca'
+  | 'coordenado' | 'ceu' | 'mortal' | 'planejamento';
+
+export interface Ranking {
+  tipo: 'ranking';
+  id: string;
+  imagem: string;
+  efeito: EfeitoRanking;
+  nome: string;
+  texto: string;
 }
 
 export interface Fogo {
@@ -66,6 +81,33 @@ export interface Territorio {
   estrelas: number;
 }
 
+export interface Missao {
+  id: string;
+  imagem: string;
+  nome: string;
+  texto: string;
+  /** Mechas, cada um com 1 Piloto, e cartas de Poder de Fogo do Acervo. */
+  unidades: number;
+  fogo: number;
+  estrelas: number;
+  nivelMax?: number;
+  nivelMin?: number;
+  maxMechas?: number;
+  /** Interceptação: quem ataca usa no máximo 1 Poder de Fogo por Mecha enviado. */
+  umaCartaPorMecha?: true;
+}
+
+export interface CartaDoAcervo {
+  /** null na visão dos jogadores, enquanto não for revelada. */
+  carta: Mecha | Piloto | Fogo | null;
+  revelada: boolean;
+}
+
+export interface MissaoAtiva {
+  carta: Missao;
+  acervo: CartaDoAcervo[];
+}
+
 export interface Conquista {
   id: string;
   imagem: string;
@@ -101,6 +143,7 @@ export interface Jogador {
   recursos: Recurso[];
   fogo: Fogo[];
   territorios: TerritorioConquistado[];
+  missoes: Missao[];
   /** Conquistas cumpridas, abertas na mesa. */
   conquistas: Conquista[];
   /** Objetivo secreto; null depois de cumprido e 'oculta' na visão dos rivais. */
@@ -120,6 +163,8 @@ export interface Pilhas {
   fogo: Pilha<Fogo>;
   recurso: Pilha<Recurso>;
   melhoria: Pilha<Melhoria>;
+  ranking: Pilha<Ranking>;
+  missao: Pilha<Missao>;
 }
 
 export interface Mercado {
@@ -145,12 +190,21 @@ export interface FeitosDoLado {
   fogoUsado: number;
 }
 
+/** Carta já jogada que espera o adversário escolher o alvo (Liderança) ou anulá-la (Interceptar). */
+export interface Disparo {
+  carta: Fogo;
+  /** null enquanto a Liderança escolhe. */
+  alvoId: string | null;
+}
+
 export interface Combate {
-  alvo: Alvo;
-  territorio: Territorio;
+  /** Território disputado; null em uma Missão. */
+  alvo: Alvo | null;
+  territorio: Territorio | null;
+  missao: Missao | null;
   jogadores: Record<Lado, JogadorId>;
   unidades: Record<Lado, Unidade[]>;
-  /** Poder de Fogo revelado para um território independente; null usa a mão do defensor. */
+  /** Poder de Fogo revelado para território independente ou Missão; null usa a mão do defensor. */
   fogoDefesa: Fogo[] | null;
   vez: Lado;
   passesSeguidos: number;
@@ -161,6 +215,13 @@ export interface Combate {
   /** Cartas jogadas por lado e quantas já foram recuperadas (Corpo a corpo). */
   jogadas: Record<Lado, string[]>;
   recuperadas: Record<Lado, number>;
+  disparo: Disparo | null;
+  /** Habilidades de Ranking já usadas, no formato `efeito:piloto`. */
+  usos: string[];
+  /** Mechas tomados pelo Ataque mortal; ficam com quem vencer. */
+  capturados: Unidade[];
+  /** Cartas de Poder de Fogo que o atacante ainda pode gastar; null é sem limite. */
+  cartasRestantes: number | null;
   /** Dados para as Conquistas. */
   presentes: { mechas: number[]; pilotos: number[] };
   especialistasNoAtaque: number;
@@ -168,7 +229,9 @@ export interface Combate {
 }
 
 export interface ResultadoCombate {
-  territorio: string;
+  /** Nome do território ou da Missão. */
+  local: string;
+  missao: boolean;
   atacante: JogadorId;
   defensor: JogadorId;
   independente: boolean;
@@ -176,6 +239,13 @@ export interface ResultadoCombate {
   forcaDefesa: number;
   conquistado: boolean;
   semDefesa: boolean;
+}
+
+/** Carta de Ranking à espera de o vencedor escolher o Piloto que a recebe. */
+export interface Promocao {
+  jogador: JogadorId;
+  carta: Ranking;
+  unidadeIds: string[];
 }
 
 export interface FimDeJogo {
@@ -189,6 +259,8 @@ export interface Estado {
   pilhas: Pilhas;
   mercado: Mercado;
   independentes: Territorio[];
+  missao: MissaoAtiva | null;
+  promocao: Promocao | null;
   /** Conquistas comuns ainda disponíveis. */
   conquistas: Conquista[];
   /** Conquistas entregues neste turno, para aviso na mesa. */

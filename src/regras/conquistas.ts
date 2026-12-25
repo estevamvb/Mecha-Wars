@@ -37,6 +37,7 @@ const POR_POSSE: Record<number, (j: Jogador) => boolean> = {
   },
   15: (j) => j.territorios.filter((t) => t.carta.estrelas >= 2).length >= 2,
   16: (j) => j.base.filter((u) => u.mecha && u.melhorias.length > 0).length >= 4,
+  17: (j) => pilotos(j).reduce((total, p) => total + p.ranking.length, 0) >= 3,
 };
 
 /** Conquistas que dependem do combate recém-encerrado. */
@@ -56,7 +57,7 @@ export const cumpriu = (carta: Conquista, jogador: Jogador, feito: Feito | undef
   POR_POSSE[carta.numero]?.(jogador) || (feito ? POR_COMBATE[carta.numero]?.(feito) : false) || false;
 
 /**
- * Feitos de cada lado. Quem só controla a defesa de um território independente não acumula
+ * Feitos de cada lado. Quem só controla a defesa de um território independente ou de uma Missão não acumula
  * feitos: as unidades e as cartas não são dele.
  */
 export function feitosDoCombate(c: Combate, conquistado: boolean): Feito[] {
@@ -65,10 +66,10 @@ export function feitosDoCombate(c: Combate, conquistado: boolean): Feito[] {
     ...comuns, ...c.feitos.ataque,
     jogador: c.jogadores.ataque,
     venceu: conquistado,
-    tomouDeRival: conquistado && c.alvo.dono !== null,
+    tomouDeRival: conquistado && c.fogoDefesa === null,
     especialistasNoAtaque: c.especialistasNoAtaque,
   };
-  if (c.alvo.dono === null) return [ataque];
+  if (c.fogoDefesa) return [ataque];
   return [ataque, {
     ...comuns, ...c.feitos.defesa,
     jogador: c.jogadores.defesa,

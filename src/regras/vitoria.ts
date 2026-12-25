@@ -5,9 +5,10 @@ import type { Estado, FimDeJogo, Jogador } from './tipos';
 export const estrelasDosTerritorios = (jogador: Jogador): number =>
   jogador.territorios.reduce((total, t) => total + t.carta.estrelas, 0);
 
-/** Total para a vitória: territórios e Conquistas (1 estrela cada). */
+/** Total para a vitória: territórios, Missões e Conquistas (1 estrela cada). */
 export const estrelas = (jogador: Jogador): number =>
-  estrelasDosTerritorios(jogador) + jogador.conquistas.length;
+  estrelasDosTerritorios(jogador) + jogador.conquistas.length +
+  jogador.missoes.reduce((total, m) => total + m.estrelas, 0);
 
 /** Verificação de Vitória, no fim do Reagrupamento. */
 export function verificarVitoria(G: Estado): FimDeJogo | null {

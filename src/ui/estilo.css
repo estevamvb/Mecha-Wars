@@ -76,7 +76,10 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .ampliada { border: 0; padding: 16px; background: var(--fundo); color: var(--texto); max-width: 96vw; max-height: 96dvh; }
 .ampliada::backdrop { background: #000b; }
 .ampliada > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 12px; }
-.ampliada img { width: auto; height: auto; max-width: min(100%, 420px); max-height: calc(96dvh - 110px); object-fit: contain; border-radius: 10px; }
+.ampliada img { width: auto; height: auto; max-width: 100%; max-height: calc(96dvh - 110px); object-fit: contain; border-radius: 10px; }
+.ampliada figure { margin: 0; max-width: min(100%, 420px); }
+.ampliada figcaption { margin-top: 8px; max-width: 46ch; }
+.ampliada figure:has(figcaption) img { max-height: calc(96dvh - 200px); margin-inline: auto; display: block; }
 .ampliada button { display: block; margin: 0 auto; }
 
 .territorios { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 130px)); gap: 8px; margin-bottom: 14px; }
@@ -113,6 +116,14 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .efeito { grid-column: span 3; align-self: center; color: var(--suave); font-size: 15px; }
 .instaladas { display: flex; flex-wrap: wrap; gap: 4px; }
 .instaladas > span { font: 600 14px/1.1 var(--titulo); padding: 3px 6px; border-radius: 3px; background: #1d4f74; }
+
+.rankings > span { background: #6b4a12; }
+.missao-ativa { display: grid; gap: 8px; margin-bottom: 14px; }
+.missao-ativa > .conquista { grid-template-columns: 74px 1fr; }
+.missao-ativa > button:last-child { justify-self: start; }
+.conquista.missao { border-color: #8c4a3a; }
+.conquista .regra { color: var(--suave); margin-top: 3px; }
+.lado > .conquista { width: 100%; margin-bottom: 8px; }
 
 /* Combate */
 .arena { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; background: #20201f; margin-inline: -16px; padding: 16px; }

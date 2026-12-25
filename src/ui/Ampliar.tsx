@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-export interface Figura { imagem: string; descricao: string }
+export interface Figura {
+  imagem: string;
+  descricao: string;
+  /** Regra da carta, para as artes que só trazem ícones. */
+  regra?: string;
+}
 
 /** As imagens ficam em public/, fora do código: trocar o arquivo troca a carta. */
 export const urlCarta = (imagem: string) => `${import.meta.env.BASE_URL}cartas/${imagem}.webp`;
@@ -22,7 +27,12 @@ export function Ampliador({ children }: { children: ReactNode }) {
       <dialog ref={janela} className="ampliada" aria-label="Carta ampliada"
         onClose={() => setFiguras([])} onClick={() => janela.current?.close()}>
         <div>
-          {figuras.map((f) => <img key={f.imagem} src={urlCarta(f.imagem)} alt={f.descricao} />)}
+          {figuras.map((f, i) => (
+            <figure key={i}>
+              <img src={urlCarta(f.imagem)} alt={f.descricao} />
+              {f.regra && <figcaption>{f.regra}</figcaption>}
+            </figure>
+          ))}
         </div>
         <button>Fechar</button>
       </dialog>

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { criarConquistas } from '../src/dados/conquistas';
 import { criarMechas, criarTerritorios } from '../src/dados/cartas';
+import { criarRanking } from '../src/dados/ranking';
 import { criarMelhorias } from '../src/dados/melhorias';
 import { cumpriu, entregarConquistas, type Feito } from '../src/regras/conquistas';
 import type { Conquista, Cor, Estado, Jogador } from '../src/regras/tipos';
@@ -11,7 +12,7 @@ import { fogo, mecha, partida, piloto, unidade } from './apoio';
 const CORES: Cor[] = ['vermelho', 'amarelo', 'azul', 'verde'];
 const carta = (numero: number): Conquista => ({ id: `conquista-${numero}`, imagem: '', numero, texto: '' });
 const jogador = (dados: Partial<Jogador> = {}): Jogador => ({
-  id: '0', base: [], recursos: [], fogo: [], territorios: [], conquistas: [], secreta: null, ...dados });
+  id: '0', base: [], recursos: [], fogo: [], territorios: [], missoes: [], conquistas: [], secreta: null, ...dados });
 const feito = (dados: Partial<Feito> = {}): Feito => ({
   jogador: '0', venceu: false, tomouDeRival: false, mechasPresentes: [], pilotosPresentes: [],
   mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0, especialistasNoAtaque: 0, ...dados });
@@ -23,11 +24,14 @@ const comMechas = (...ms: ReturnType<typeof mecha>[]) => jogador({ base: ms.map(
 const comMelhorias = (...n: number[]) => jogador({ base: n.map((k, i) => ({
   ...unidade(mecha(1, `m${i}`), null), melhorias: criarMelhorias().slice(0, k) })) });
 
+const comRanking = (...quantos: number[]) => jogador({ base: quantos.map((n, i) =>
+  unidade(null, { ...piloto(1, `p${i}`), ranking: criarRanking().slice(0, n) })) });
+
 describe('deck de Conquistas', () => {
-  it('remove cartas para mais jogadores, cores ausentes e as que dependem de outras etapas', () => {
+  it('remove cartas para mais jogadores e cores ausentes', () => {
     const duas = criarConquistas(2, ['azul', 'verde']).map((c) => c.numero);
-    expect(duas).toEqual([3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20]);
-    expect(criarConquistas(4, CORES)).toHaveLength(19);
+    expect(duas).toEqual([3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(criarConquistas(4, CORES)).toHaveLength(20);
   });
   it('toda Conquista tem imagem', () => {
     for (const c of criarConquistas(4, CORES)) expect(existsSync(`public/cartas/${c.imagem}.webp`)).toBe(true);
@@ -53,6 +57,7 @@ describe('condições', () => {
     [14, [jogador(), feito({ tomouDeRival: true })], [jogador(), feito({ venceu: true })]],
     [15, [posse('azul-2', 'verde-3')], [posse('azul-2', 'verde-1')]],
     [16, [comMelhorias(1, 1, 1, 1)], [comMelhorias(3, 1, 1, 0)]],
+    [17, [comRanking(2, 1)], [comRanking(1, 1)]],
     [18, [jogador(), feito({ fogoUsado: 30 })], [jogador(), feito({ fogoUsado: 29 })]],
     [19, [jogador(), feito({ especialistasNoAtaque: 4 })], [jogador(), feito({ especialistasNoAtaque: 3 })]],
     [20, [jogador(), feito({ mechasDestruidos: [10, 10], pilotosEliminados: [10] })],

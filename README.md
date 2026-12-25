@@ -41,6 +41,6 @@ npm run build    # gera a versão final em dist/
 2. **Cartas reais (pronto):** Mechas, Pilotos, Poder de Fogo, Recursos, Territórios e versos.
 3. **Conquistas (pronto):** comuns e secretas, verificadas automaticamente.
 4. **Melhorias (pronto):** compra e os 8 efeitos.
-5. **Missões e Ranking:** as imagens já estão em `public/cartas`; faltam as regras.
+5. **Ranking e Missões (pronto):** promoção de Pilotos, as 10 habilidades, Acervo e as 10 Missões.
 6. **O Império:** modos solo e cooperativo.
 7. **Partidas online:** exigem servidor ou conexão direta entre navegadores.

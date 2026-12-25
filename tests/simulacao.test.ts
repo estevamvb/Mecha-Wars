@@ -8,15 +8,19 @@ function todasAsCartas(G: Estado): string[] {
   const unidades = [
     ...Object.values(G.jogadores).flatMap((j) => j.base),
     ...G.atacantes,
-    ...(G.combate ? [...G.combate.unidades.ataque, ...G.combate.unidades.defesa] : []),
+    ...(G.combate ? [...G.combate.unidades.ataque, ...G.combate.unidades.defesa, ...G.combate.capturados] : []),
   ];
   return [
     ...Object.values(G.pilhas).flatMap((p) => [...p.deck, ...p.descarte]),
     ...Object.values(G.mercado).flat(),
-    ...unidades.flatMap((u) => [u.mecha, u.piloto, ...u.danos, ...u.melhorias]),
+    ...unidades.flatMap((u) => [u.mecha, u.piloto, ...(u.piloto?.ranking ?? []), ...u.danos, ...u.melhorias]),
     ...Object.values(G.jogadores).flatMap((j) => [
-      ...j.recursos, ...j.fogo, ...j.territorios.map((t) => t.carta)]),
+      ...j.recursos, ...j.fogo, ...j.missoes, ...j.territorios.map((t) => t.carta)]),
     ...G.independentes,
+    ...(G.missao ? [G.missao.carta, ...G.missao.acervo.map((c) => c.carta)] : []),
+    G.combate?.missao ?? null,
+    G.combate?.disparo?.carta ?? null,
+    G.promocao?.carta ?? null,
     ...(G.investimento ?? []),
     ...(G.combate?.fogoDefesa ?? []),
   ].filter((c) => c !== null).map((c) => c.id).sort();

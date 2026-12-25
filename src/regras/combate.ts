@@ -1,15 +1,22 @@
 import { PROVISORIO } from './config';
-import { comprar } from './pilhas';
+import { comprar, descartarPiloto, descartarUnidade } from './pilhas';
 import type {
-  Alvo, Combate, EfeitoMelhoria, Embaralhar, Estado, Fogo, JogadorId, Lado, ResultadoCombate, Territorio, Unidade,
+  Alvo, Combate, EfeitoMelhoria, EfeitoRanking, Embaralhar, Estado, Fogo, JogadorId, Lado, Missao, ResultadoCombate,
+  Territorio, Unidade,
 } from './tipos';
-import { aplicarDano, bonusEspecialidade, forcaUnidade, podeReceber, tem, unidadeDeMecha } from './unidades';
+import {
+  aplicarDano, bonusEspecialidade, destruir, forcaUnidade, habilidade, nivelDoPiloto, podeReceber, tem,
+  unidadeDeMecha, type Destrocos,
+} from './unidades';
 
 export const outroLado = (lado: Lado): Lado => (lado === 'ataque' ? 'defesa' : 'ataque');
 
+/** Quem decide agora. Uma carta pendente (Liderança ou Interceptar) espera o lado que a recebe. */
+export const ladoQueAge = (c: Combate): Lado => (c.disparo ? outroLado(c.vez) : c.vez);
+
 /** Nível do Piloto Comandante: o maior entre os Pilotos anexados a Mechas. */
-export const nivelComandante = (unidades: Unidade[]): number =>
-  Math.max(0, ...unidades.map((u) => (u.mecha && u.piloto ? u.piloto.nivel : 0)));
+export const nivelComandante = (unidades: Unidade[], lado?: Lado): number =>
+  Math.max(0, ...unidades.map((u) => (u.mecha && u.piloto ? nivelDoPiloto(u, lado) : 0)));
 
 /** Quantas cópias de uma Melhoria estão ativas em um lado do combate. */
 export const melhoriasAtivas = (c: Combate, lado: Lado, efeito: EfeitoMelhoria): number =>
@@ -20,22 +27,35 @@ export const anulada = (c: Combate, lado: Lado, u: Unidade): boolean =>
   u.mecha !== null && u.mecha.nivel <= 3 && melhoriasAtivas(c, outroLado(lado), 'pem') > 0;
 
 export const forcaTotal = (c: Combate, lado: Lado): number =>
-  c.unidades[lado].reduce((total, u) => total + (anulada(c, lado, u) ? 0 : forcaUnidade(u)), 0) +
-  (lado === 'defesa' ? c.territorio.nivel : 0);
+  c.unidades[lado].reduce((total, u) => total + (anulada(c, lado, u) ? 0 : forcaUnidade(u, lado)), 0) +
+  (lado === 'defesa' ? c.territorio?.nivel ?? 0 : 0);
 
 /** Cartas que o lado tem para jogar. */
 export const fogoDoLado = (G: Estado, c: Combate, lado: Lado): Fogo[] =>
   lado === 'defesa' && c.fogoDefesa ? c.fogoDefesa : G.jogadores[c.jogadores[lado]]!.fogo;
 
+/** Quantas cartas o lado ainda pode gastar. Só a Missão Interceptação limita, e só o ataque. */
+export const cartasPermitidas = (c: Combate, lado: Lado): number =>
+  lado === 'ataque' ? c.cartasRestantes ?? Infinity : Infinity;
+
+function gastar(G: Estado, c: Combate, lado: Lado, ids: string[]): Fogo[] {
+  const mao = fogoDoLado(G, c, lado);
+  const cartas = mao.filter((f) => ids.includes(f.id));
+  for (const carta of cartas) mao.splice(mao.indexOf(carta), 1);
+  if (lado === 'ataque' && c.cartasRestantes !== null) c.cartasRestantes -= cartas.length;
+  return cartas;
+}
+
 /** O atacante só usa cartas até o Nível do seu maior Mecha; o defensor usa qualquer uma. */
 export const limiteFogo = (c: Combate, lado: Lado): number =>
-  lado === 'defesa' || melhoriasAtivas(c, 'ataque', 'armamento') > 0 ? Infinity : Math.max(0, ...c.unidades.ataque.map((u) => u.mecha?.nivel ?? 0));
+  lado === 'defesa' || melhoriasAtivas(c, 'ataque', 'armamento') > 0
+    ? Infinity : Math.max(0, ...c.unidades.ataque.map((u) => u.mecha?.nivel ?? 0));
 
 const VALOR_BAIXO = 5;
 
 /** A carta pode ser jogada agora por quem está na vez? */
 export const podeUsar = (c: Combate, carta: Fogo): boolean =>
-  carta.nivel <= limiteFogo(c, c.vez) && (!c.rajada || carta.nivel <= VALOR_BAIXO);
+  cartasPermitidas(c, c.vez) > 0 && carta.nivel <= limiteFogo(c, c.vez) && (!c.rajada || carta.nivel <= VALOR_BAIXO);
 
 export function territorioDoAlvo(G: Estado, alvo: Alvo): Territorio | undefined {
   return alvo.dono === null
@@ -45,15 +65,17 @@ export function territorioDoAlvo(G: Estado, alvo: Alvo): Territorio | undefined 
 
 export function iniciarCombate(
   G: Estado,
-  dados: { alvo: Alvo; territorio: Territorio; atacante: JogadorId; defensor: JogadorId;
+  dados: { alvo?: Alvo; territorio?: Territorio; missao?: Missao; atacante: JogadorId; defensor: JogadorId;
     atacantes: Unidade[]; defensores: Unidade[]; fogoDefesa: Fogo[] | null },
+  embaralhar: Embaralhar,
 ): Combate {
   const { atacantes, defensores } = dados;
   const todas = [...atacantes, ...defensores];
   const semFeitos = () => ({ mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0 });
   G.combate = {
-    alvo: dados.alvo,
-    territorio: dados.territorio,
+    alvo: dados.alvo ?? null,
+    territorio: dados.territorio ?? null,
+    missao: dados.missao ?? null,
     jogadores: { ataque: dados.atacante, defesa: dados.defensor },
     unidades: { ataque: atacantes, defesa: defensores },
     fogoDefesa: dados.fogoDefesa,
@@ -63,6 +85,10 @@ export function iniciarCombate(
     rajada: false,
     jogadas: { ataque: [], defesa: [] },
     recuperadas: { ataque: 0, defesa: 0 },
+    disparo: null,
+    usos: [],
+    capturados: [],
+    cartasRestantes: dados.missao?.umaCartaPorMecha ? atacantes.length : null,
     presentes: {
       mechas: todas.flatMap((u) => u.mecha?.nivel ?? []),
       pilotos: todas.flatMap((u) => u.piloto?.nivel ?? []),
@@ -71,6 +97,12 @@ export function iniciarCombate(
     feitos: { ataque: semFeitos(), defesa: semFeitos() },
   };
   const c = G.combate;
+  for (const lado of ['ataque', 'defesa'] as const) {
+    const cartas = comprar(G.pilhas.fogo, rankingsAtivos(c, lado, 'planejamento'), embaralhar);
+    if (cartas.length === 0) continue;
+    fogoDoLado(G, c, lado).push(...cartas);
+    G.registro.push(`Planejamento: o lado ${lado === 'ataque' ? 'atacante' : 'defensor'} comprou ${cartas.length} Poder de Fogo.`);
+  }
   definirQuemComeca(c);
   const antecipados = (lado: Lado) => Array<Lado>(melhoriasAtivas(c, lado, 'alcance')).fill(lado);
   c.previos = [...antecipados(c.vez), ...antecipados(outroLado(c.vez))];
@@ -80,7 +112,7 @@ export function iniciarCombate(
 
 /** Começa o lado do Comandante de maior nível; no empate, o defensor. */
 function definirQuemComeca(c: Combate): void {
-  c.vez = nivelComandante(c.unidades.ataque) > nivelComandante(c.unidades.defesa) ? 'ataque' : 'defesa';
+  c.vez = nivelComandante(c.unidades.ataque, 'ataque') > nivelComandante(c.unidades.defesa, 'defesa') ? 'ataque' : 'defesa';
 }
 
 function concluirPrevio(c: Combate): void {
@@ -98,37 +130,181 @@ export function sacarDefensores(G: Estado, estrelas: number, embaralhar: Embaral
     ...unidadeDeMecha(mecha), piloto: pilotos[i] ?? null, destacada: true,
   }));
   // Se faltarem Mechas no jogo, os Pilotos sem par voltam ao descarte.
-  G.pilhas.piloto.descarte.push(...pilotos.slice(mechas.length));
+  for (const p of pilotos.slice(mechas.length)) descartarPiloto(G.pilhas, p);
   return { unidades, fogo };
 }
 
-export type ErroDisparo = 'carta' | 'limite' | 'alvo' | 'escudo';
+// ---------- Ranking ----------
 
-export function disparar(G: Estado, c: Combate, cartaId: string, alvoId: string): ErroDisparo | null {
+export const rankingsAtivos = (c: Combate, lado: Lado, efeito: EfeitoRanking): number =>
+  c.unidades[lado].reduce((total, u) => total + habilidade(u, efeito), 0);
+
+const chaveDeUso = (efeito: EfeitoRanking, u: Unidade) => `${efeito}:${u.piloto?.id}`;
+
+/** Habilidade "1 vez por combate" ainda disponível; duas cópias valem duas vezes. */
+const disponivel = (c: Combate, u: Unidade, efeito: EfeitoRanking): boolean =>
+  c.usos.filter((uso) => uso === chaveDeUso(efeito, u)).length < habilidade(u, efeito);
+
+export type EfeitoEspecial = 'coordenado' | 'ceu' | 'mortal';
+const ESPECIAIS: Record<EfeitoEspecial, { nome: string; custo: number }> = {
+  coordenado: { nome: 'Ataque coordenado', custo: 3 },
+  ceu: { nome: 'Morte vinda do céu', custo: 1 },
+  mortal: { nome: 'Ataque mortal', custo: 3 },
+};
+
+export interface Especial {
+  efeito: EfeitoEspecial;
+  nome: string;
+  custo: number;
+  /** Unidade do Piloto que tem a habilidade. */
+  unidadeId: string;
+  alvos: string[];
+}
+
+/** Habilidades que gastam Poder de Fogo no lugar de um disparo, com seus alvos possíveis. */
+export function especiais(G: Estado, c: Combate, lado: Lado): Especial[] {
+  if (c.previos.length > 0 || c.rajada || c.disparo) return [];
+  const cartas = Math.min(fogoDoLado(G, c, lado).length, cartasPermitidas(c, lado));
+  const ativas = c.unidades[lado].filter((u) => u.mecha && u.piloto);
+  const inimigos = c.unidades[outroLado(lado)];
+  const alvosDe = (efeito: EfeitoEspecial, u: Unidade): Unidade[] => {
+    if (habilidade(u, efeito) === 0) return [];
+    if (efeito === 'coordenado') return ativas.length >= 3 ? inimigos.filter((i) => i.mecha) : [];
+    if (efeito === 'mortal') return inimigos.filter((i) => i.mecha && i.piloto);
+    return disponivel(c, u, 'ceu') ? inimigos.filter((i) => i.mecha && i.mecha.nivel < u.mecha!.nivel) : [];
+  };
+  return ativas.flatMap((u) =>
+    (Object.keys(ESPECIAIS) as EfeitoEspecial[]).map((efeito) => ({
+      efeito, ...ESPECIAIS[efeito], unidadeId: u.id, alvos: alvosDe(efeito, u).map((i) => i.id),
+    })),
+  ).filter((e) => e.alvos.length > 0 && e.custo <= cartas);
+}
+
+export function usarEspecial(
+  G: Estado, c: Combate, efeito: EfeitoEspecial, unidadeId: string, alvoId: string, cartaIds: string[],
+): boolean {
+  const especial = especiais(G, c, c.vez).find((e) => e.efeito === efeito && e.unidadeId === unidadeId);
   const mao = fogoDoLado(G, c, c.vez);
-  const indice = mao.findIndex((f) => f.id === cartaId);
-  const carta = mao[indice];
+  if (!especial?.alvos.includes(alvoId) || cartaIds.length !== especial.custo ||
+    !cartaIds.every((id) => mao.some((f) => f.id === id))) return false;
+
+  const ladoAlvo = outroLado(c.vez);
+  const alvo = c.unidades[ladoAlvo].find((u) => u.id === alvoId)!;
+  G.pilhas.fogo.descarte.push(...gastar(G, c, c.vez, cartaIds));
+  if (efeito === 'ceu') c.usos.push(chaveDeUso('ceu', c.unidades[c.vez].find((u) => u.id === unidadeId)!));
+
+  if (efeito === 'mortal') {
+    const { mecha, piloto } = alvo;
+    c.feitos[c.vez].pilotosEliminados.push(piloto!.nivel);
+    descartarPiloto(G.pilhas, piloto!);
+    alvo.piloto = null;
+    c.unidades[ladoAlvo] = c.unidades[ladoAlvo].filter((u) => u !== alvo);
+    c.capturados.push(alvo);
+    G.registro.push(`Ataque mortal: ${piloto!.nome} foi eliminado, e ${mecha!.nome} fica com quem vencer.`);
+  } else {
+    const { nome } = alvo.mecha!;
+    recolher(G, c, destruir(alvo));
+    G.registro.push(`${especial.nome}: ${nome} foi destruído.`);
+  }
+  c.passesSeguidos = 0;
+  c.vez = ladoAlvo;
+  return true;
+}
+
+// ---------- Disparos ----------
+
+export type ErroDisparo = 'pendente' | 'carta' | 'limite' | 'alvo' | 'escudo';
+
+/** Joga uma carta. Contra a Liderança, `alvoId` é ignorado: o adversário escolhe. */
+export function disparar(G: Estado, c: Combate, cartaId: string, alvoId: string | null): ErroDisparo | null {
+  if (c.disparo) return 'pendente';
+  const carta = fogoDoLado(G, c, c.vez).find((f) => f.id === cartaId);
   if (!carta) return 'carta';
   if (!podeUsar(c, carta)) return 'limite';
   const ladoAlvo = outroLado(c.vez);
-  const alvo = c.unidades[ladoAlvo].find((u) => u.id === alvoId);
+  const lideranca = rankingsAtivos(c, ladoAlvo, 'lideranca') > 0;
+  const possiveis = c.unidades[ladoAlvo].filter((u) => podeReceber(u, carta));
+  const alvo = lideranca ? possiveis[0] : c.unidades[ladoAlvo].find((u) => u.id === alvoId);
   if (!alvo) return 'alvo';
-  if (!podeReceber(alvo, carta)) return 'escudo';
+  if (!possiveis.includes(alvo)) return 'escudo';
 
-  const nomeAlvo = (alvo.mecha ?? alvo.piloto)!.nome;
-  mao.splice(indice, 1);
-  const d = aplicarDano(alvo, carta);
-  const feitos = c.feitos[c.vez];
-  feitos.fogoUsado += carta.nivel;
+  gastar(G, c, c.vez, [cartaId]);
+  c.feitos[c.vez].fogoUsado += carta.nivel;
   c.jogadas[c.vez].push(carta.id);
-  if (d.mecha) feitos.mechasDestruidos.push(d.mecha.nivel);
-  if (d.piloto) feitos.pilotosEliminados.push(d.piloto.nivel);
-  G.pilhas.fogo.descarte.push(...d.fogo);
-  if (d.mecha) G.pilhas.mecha.descarte.push(d.mecha);
-  if (d.piloto) G.pilhas.piloto.descarte.push(d.piloto);
-  G.pilhas.melhoria.descarte.push(...d.melhorias);
-  c.unidades[ladoAlvo] = c.unidades[ladoAlvo].filter((u) => u.mecha || u.piloto);
+  c.disparo = { carta, alvoId: null };
+  // Com um só alvo possível, a Liderança não tem o que escolher.
+  if (!lideranca || possiveis.length === 1) mirar(G, c, alvo.id);
+  return null;
+}
 
+/** Define o alvo da carta pendente e resolve as defesas dele. */
+export function mirar(G: Estado, c: Combate, alvoId: string): boolean {
+  const { disparo } = c;
+  const alvo = c.unidades[outroLado(c.vez)].find((u) => u.id === alvoId);
+  if (!disparo || disparo.alvoId !== null || !alvo || !podeReceber(alvo, disparo.carta)) return false;
+  disparo.alvoId = alvoId;
+  if (disponivel(c, alvo, 'manobras')) {
+    c.usos.push(chaveDeUso('manobras', alvo));
+    anular(G, c, `Manobras evasivas: ${alvo.piloto!.nome} escapou do Poder de Fogo ${disparo.carta.nivel}.`);
+  } else if (!podeInterceptar(G, c)) {
+    atingir(G, c);
+  }
+  return true;
+}
+
+export function podeInterceptar(G: Estado, c: Combate): boolean {
+  const lado = outroLado(c.vez);
+  const alvo = c.unidades[lado].find((u) => u.id === c.disparo?.alvoId);
+  return alvo !== undefined && disponivel(c, alvo, 'interceptar') &&
+    fogoDoLado(G, c, lado).length > 0 && cartasPermitidas(c, lado) > 0;
+}
+
+/** Anula a carta pendente descartando outra da mão, ou aceita o Dano com `null`. */
+export function responder(G: Estado, c: Combate, cartaId: string | null): boolean {
+  if (!podeInterceptar(G, c)) return false;
+  if (cartaId === null) {
+    atingir(G, c);
+    return true;
+  }
+  const lado = outroLado(c.vez);
+  const usadas = gastar(G, c, lado, [cartaId]);
+  if (usadas.length === 0) return false;
+  G.pilhas.fogo.descarte.push(...usadas);
+  const alvo = c.unidades[lado].find((u) => u.id === c.disparo!.alvoId)!;
+  c.usos.push(chaveDeUso('interceptar', alvo));
+  anular(G, c, `Interceptar: ${alvo.piloto!.nome} anulou o Poder de Fogo ${c.disparo!.carta.nivel}.`);
+  return true;
+}
+
+function anular(G: Estado, c: Combate, texto: string): void {
+  G.pilhas.fogo.descarte.push(c.disparo!.carta);
+  G.registro.push(texto);
+  concluirDisparo(G, c);
+}
+
+/** Leva ao descarte o que foi destruído pelo lado da vez e anota o feito. */
+function recolher(G: Estado, c: Combate, d: Destrocos): void {
+  const feitos = c.feitos[c.vez];
+  G.pilhas.fogo.descarte.push(...d.fogo);
+  G.pilhas.melhoria.descarte.push(...d.melhorias);
+  if (d.mecha) {
+    feitos.mechasDestruidos.push(d.mecha.nivel);
+    G.pilhas.mecha.descarte.push(d.mecha);
+  }
+  if (d.piloto) {
+    feitos.pilotosEliminados.push(d.piloto.nivel);
+    descartarPiloto(G.pilhas, d.piloto);
+  }
+  const lado = outroLado(c.vez);
+  c.unidades[lado] = c.unidades[lado].filter((u) => u.mecha || u.piloto);
+}
+
+function atingir(G: Estado, c: Combate): void {
+  const { carta, alvoId } = c.disparo!;
+  const alvo = c.unidades[outroLado(c.vez)].find((u) => u.id === alvoId)!;
+  const nomeAlvo = (alvo.mecha ?? alvo.piloto)!.nome;
+  const d = aplicarDano(alvo, carta);
+  recolher(G, c, d);
   const efeito = {
     dano: 'sofreu dano',
     'mecha-destruido': 'foi destruído; o piloto está exposto',
@@ -136,16 +312,21 @@ export function disparar(G: Estado, c: Combate, cartaId: string, alvoId: string)
     'piloto-eliminado': 'foi eliminado',
   }[d.impacto];
   G.registro.push(`Poder de Fogo ${carta.nivel}: ${nomeAlvo} ${efeito}.`);
+  concluirDisparo(G, c);
+}
+
+function concluirDisparo(G: Estado, c: Combate): void {
+  const { carta } = c.disparo!;
+  c.disparo = null;
   c.passesSeguidos = 0;
   if (c.previos.length > 0) {
     concluirPrevio(c);
-    return null;
+    return;
   }
   // Cadência aprimorada: continua na vez enquanto houver carta baixa para jogar.
   c.rajada = carta.nivel <= VALOR_BAIXO && melhoriasAtivas(c, c.vez, 'cadencia') > 0;
   if (c.rajada && !podeDisparar(G, c, c.vez)) c.rajada = false;
-  if (!c.rajada) c.vez = ladoAlvo;
-  return null;
+  if (!c.rajada) c.vez = outroLado(c.vez);
 }
 
 /** Abre mão do disparo. Encerrar uma rajada não conta como passe. */
@@ -160,7 +341,7 @@ export function passar(c: Combate): void {
 }
 
 export const podeDisparar = (G: Estado, c: Combate, lado: Lado): boolean =>
-  fogoDoLado(G, c, lado).some((f) =>
+  cartasPermitidas(c, lado) > 0 && fogoDoLado(G, c, lado).some((f) =>
     f.nivel <= limiteFogo(c, lado) && (!(c.rajada && lado === c.vez) || f.nivel <= VALOR_BAIXO) &&
     c.unidades[outroLado(lado)].some((u) => podeReceber(u, f)));
 
@@ -169,7 +350,7 @@ export const podeDisparar = (G: Estado, c: Combate, lado: Lado): boolean =>
  * descarte ou ainda anexadas a um inimigo (nesse caso, o Dano sai junto).
  */
 export function recuperaveis(G: Estado, c: Combate, lado: Lado): Fogo[] {
-  if (c.recuperadas[lado] >= melhoriasAtivas(c, lado, 'corpo')) return [];
+  if (c.disparo || c.recuperadas[lado] >= melhoriasAtivas(c, lado, 'corpo')) return [];
   return [...G.pilhas.fogo.descarte, ...c.unidades[outroLado(lado)].flatMap((u) => u.danos)]
     .filter((f) => f.nivel <= VALOR_BAIXO && c.jogadas[lado].includes(f.id));
 }
@@ -187,12 +368,16 @@ export function recuperar(G: Estado, c: Combate, cartaId: string): boolean {
   return true;
 }
 
-const podeAgir = (G: Estado, c: Combate, lado: Lado): boolean =>
-  podeDisparar(G, c, lado) || (recuperaveis(G, c, lado).length > 0 && c.unidades[outroLado(lado)].length > 0);
+/** O lado tem alguma jogada além de passar? */
+export const podeAgir = (G: Estado, c: Combate, lado: Lado): boolean =>
+  podeDisparar(G, c, lado) || especiais(G, c, lado).length > 0 ||
+  (cartasPermitidas(c, lado) > 0 && recuperaveis(G, c, lado).length > 0 && c.unidades[outroLado(lado)].length > 0);
 
 export const terminou = (G: Estado, c: Combate): boolean =>
-  c.passesSeguidos >= PROVISORIO.passesParaEncerrar ||
-  (!podeAgir(G, c, 'ataque') && !podeAgir(G, c, 'defesa'));
+  c.disparo === null && (c.passesSeguidos >= PROVISORIO.passesParaEncerrar ||
+  (!podeAgir(G, c, 'ataque') && !podeAgir(G, c, 'defesa')));
+
+// ---------- Desfecho ----------
 
 /** Transfere o território para o atacante, protegido até o fim do próximo turno dele. */
 export function conquistar(G: Estado, alvo: Alvo, atacante: JogadorId): void {
@@ -209,9 +394,9 @@ export function conquistar(G: Estado, alvo: Alvo, atacante: JogadorId): void {
 
 /** Regra de 2 jogadores: atacar outra Facção não deixa as unidades Destacadas. */
 export function devolverAtacantes(
-  G: Estado, atacante: JogadorId, unidades: Unidade[], independente: boolean, numJogadores: number,
+  G: Estado, atacante: JogadorId, unidades: Unidade[], contraFaccao: boolean, numJogadores: number,
 ): void {
-  const destacada = independente || numJogadores > 2;
+  const destacada = !contraFaccao || numJogadores > 2;
   for (const u of unidades) u.destacada = destacada;
   G.jogadores[atacante]!.base.push(...unidades);
 }
@@ -220,34 +405,59 @@ export function encerrarCombate(G: Estado, c: Combate, numJogadores: number): Re
   const forcaAtaque = forcaTotal(c, 'ataque');
   const forcaDefesa = forcaTotal(c, 'defesa');
   const conquistado = forcaAtaque > forcaDefesa;
-  const independente = c.alvo.dono === null;
+  const contraFaccao = c.fogoDefesa === null;
+  const atacante = G.jogadores[c.jogadores.ataque]!;
+  const local = (c.territorio ?? c.missao)!.nome;
 
-  if (conquistado) conquistar(G, c.alvo, c.jogadores.ataque);
+  if (c.missao) (conquistado ? atacante.missoes : G.pilhas.missao.descarte).push(c.missao);
+  else if (conquistado) conquistar(G, c.alvo!, c.jogadores.ataque);
 
-  devolverAtacantes(G, c.jogadores.ataque, c.unidades.ataque, independente, numJogadores);
-
-  if (independente) {
-    for (const u of c.unidades.defesa) {
-      if (u.mecha) G.pilhas.mecha.descarte.push(u.mecha);
-      if (u.piloto) G.pilhas.piloto.descarte.push(u.piloto);
-      G.pilhas.fogo.descarte.push(...u.danos);
-    }
-    G.pilhas.fogo.descarte.push(...(c.fogoDefesa ?? []));
-  } else {
+  // Os Mechas do Ataque mortal seguem o destino das unidades de quem venceu.
+  c.unidades[conquistado ? 'ataque' : 'defesa'].push(...c.capturados);
+  devolverAtacantes(G, c.jogadores.ataque, c.unidades.ataque, contraFaccao, numJogadores);
+  if (contraFaccao) {
     for (const u of c.unidades.defesa) u.destacada = false;
     G.jogadores[c.jogadores.defesa]!.base.push(...c.unidades.defesa);
+  } else {
+    for (const u of c.unidades.defesa) descartarUnidade(G.pilhas, u);
+    G.pilhas.fogo.descarte.push(...c.fogoDefesa!);
   }
 
   G.combate = null;
   G.ultimoCombate = {
-    territorio: c.territorio.nome,
+    local,
+    missao: c.missao !== null,
     atacante: c.jogadores.ataque,
     defensor: c.jogadores.defesa,
-    independente, forcaAtaque, forcaDefesa, conquistado, semDefesa: false,
+    independente: !contraFaccao, forcaAtaque, forcaDefesa, conquistado, semDefesa: false,
   };
   G.registro.push(
-    `${c.territorio.nome}: ataque ${forcaAtaque} x ${forcaDefesa} defesa. ` +
-    (conquistado ? 'Território conquistado.' : 'Ataque fracassado.'),
+    `${local}: ataque ${forcaAtaque} x ${forcaDefesa} defesa. ` +
+    (c.missao ? (conquistado ? 'Missão cumprida.' : 'Missão fracassada.')
+      : conquistado ? 'Território conquistado.' : 'Ataque fracassado.'),
   );
   return G.ultimoCombate;
+}
+
+/**
+ * A cada vitória, um Piloto do time vencedor recebe uma carta de Ranking. Não há prêmio para quem
+ * só controlou a defesa de um território independente ou de uma Missão.
+ */
+export function prepararPromocao(G: Estado, c: Combate, r: ResultadoCombate, embaralhar: Embaralhar): void {
+  const lado: Lado = r.conquistado ? 'ataque' : 'defesa';
+  if (lado === 'defesa' && c.fogoDefesa) return;
+  const unidadeIds = c.unidades[lado].filter((u) => u.piloto).map((u) => u.id);
+  if (unidadeIds.length === 0) return;
+  const carta = comprar(G.pilhas.ranking, 1, embaralhar)[0];
+  if (carta) G.promocao = { jogador: c.jogadores[lado], carta, unidadeIds };
+}
+
+export function promover(G: Estado, unidadeId: string): boolean {
+  const p = G.promocao;
+  const piloto = G.jogadores[p?.jogador ?? '']?.base.find((u) => u.id === unidadeId)?.piloto;
+  if (!p?.unidadeIds.includes(unidadeId) || !piloto) return false;
+  piloto.ranking.push(p.carta);
+  G.promocao = null;
+  G.registro.push(`${piloto.nome} recebeu o Ranking ${p.carta.nome}.`);
+  return true;
 }
