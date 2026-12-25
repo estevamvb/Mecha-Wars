@@ -44,6 +44,19 @@ export interface Recurso {
   valor: number;
 }
 
+export type EfeitoMelhoria =
+  | 'blindagem4' | 'blindagem8' | 'armamento' | 'escudo' | 'pem' | 'cadencia' | 'alcance' | 'corpo';
+
+export interface Melhoria {
+  tipo: 'melhoria';
+  id: string;
+  imagem: string;
+  efeito: EfeitoMelhoria;
+  nome: string;
+  custo: number;
+  texto: string;
+}
+
 export interface Territorio {
   id: string;
   imagem: string;
@@ -69,6 +82,8 @@ export interface Unidade {
   mecha: Mecha | null;
   piloto: Piloto | null;
   danos: Fogo[];
+  /** Ficam com o Mecha até ele ser destruído. */
+  melhorias: Melhoria[];
   destacada: boolean;
   /** Piloto que perdeu o Mecha: só volta a ser anexado no próximo turno do dono. */
   exposto: boolean;
@@ -97,19 +112,22 @@ export interface Pilha<T> {
   descarte: T[];
 }
 
-export type LinhaMercado = 'mecha' | 'piloto' | 'fogo';
+export type LinhaMercado = 'mecha' | 'piloto' | 'fogo' | 'melhoria';
 
 export interface Pilhas {
   mecha: Pilha<Mecha>;
   piloto: Pilha<Piloto>;
   fogo: Pilha<Fogo>;
   recurso: Pilha<Recurso>;
+  melhoria: Pilha<Melhoria>;
 }
 
 export interface Mercado {
   mecha: (Mecha | null)[];
   piloto: (Piloto | null)[];
   fogo: (Fogo | null)[];
+  /** Sempre uma única vaga. */
+  melhoria: (Melhoria | null)[];
 }
 
 export type Lado = 'ataque' | 'defesa';
@@ -136,6 +154,13 @@ export interface Combate {
   fogoDefesa: Fogo[] | null;
   vez: Lado;
   passesSeguidos: number;
+  /** Disparos antecipados (Alcance aprimorado) ainda por fazer, antes da troca de tiros. */
+  previos: Lado[];
+  /** Sequência da Cadência aprimorada em curso: só cartas de valor 5 ou menor. */
+  rajada: boolean;
+  /** Cartas jogadas por lado e quantas já foram recuperadas (Corpo a corpo). */
+  jogadas: Record<Lado, string[]>;
+  recuperadas: Record<Lado, number>;
   /** Dados para as Conquistas. */
   presentes: { mechas: number[]; pilotos: number[] };
   especialistasNoAtaque: number;

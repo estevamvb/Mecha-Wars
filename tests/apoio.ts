@@ -10,7 +10,7 @@ export const piloto = (nivel: number, id = `p${nivel}`, combina = false): Piloto
 export const fogo = (nivel: number, id = `f${nivel}`): Fogo => ({ tipo: 'fogo', id, imagem: '', nivel });
 export const recurso = (valor: number, id = `r${valor}`): Recurso => ({ tipo: 'recurso', id, imagem: '', valor });
 export const unidade = (m: Mecha | null, p: Piloto | null, danos: Fogo[] = []): Unidade =>
-  ({ id: `u-${(m ?? p)!.id}`, mecha: m, piloto: p, danos, destacada: false, exposto: false });
+  ({ id: `u-${(m ?? p)!.id}`, mecha: m, piloto: p, danos, melhorias: [], destacada: false, exposto: false });
 
 /** Partida sem interface, com acesso ao estado completo (sem ocultar cartas). */
 export function partida(numPlayers: number, seed: string, preparar?: (G: Estado) => void) {

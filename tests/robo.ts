@@ -1,6 +1,6 @@
-import { fogoDoLado, limiteFogo, outroLado } from '../src/regras/combate';
+import { fogoDoLado, outroLado, podeUsar, recuperaveis } from '../src/regras/combate';
 import { tamanhoMao } from '../src/jogo/MechaWars';
-import { ehUnidadeDeCombate, forcaUnidade, prontas, soma } from '../src/regras/unidades';
+import { ehUnidadeDeCombate, forcaUnidade, podeReceber, prontas, soma } from '../src/regras/unidades';
 import type { Partida } from './apoio';
 
 type Sorteio = () => number;
@@ -79,6 +79,15 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
         custo += escolha.carta!.nivel;
         caixa -= escolha.carta!.nivel;
       }
+      // Às vezes compra só a Melhoria exposta.
+      const melhoria = G.mercado.melhoria[0];
+      const comMecha = eu.base.filter((u) => u.mecha);
+      const cofre = eu.recursos.reduce((t, r) => t + r.valor, 0);
+      if (melhoria && comMecha.length > 0 && cofre >= melhoria.custo && rnd() < 0.3) {
+        const alvo = comMecha[Math.floor(rnd() * comMecha.length)]!;
+        return jogar('comprarNoMercado', { mechas: [], pilotos: [], fogo: [] }, eu.recursos.map((r) => r.id),
+          { id: melhoria.id, unidadeId: alvo.id });
+      }
       // Junta Recursos até a compra valer a pena.
       if (custo >= 12 || eu.recursos.length >= 6) {
         const pagar: string[] = [];
@@ -98,8 +107,11 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
       return jogar('defender', rnd() < 0.2 ? [] : prontas(eu).map((u) => u.id));
     case 'combate': {
       const c = G.combate!;
-      const carta = fogoDoLado(G, c, c.vez).find((f) => f.nivel <= limiteFogo(c, c.vez));
-      const alvos = c.unidades[outroLado(c.vez)];
+      const volta = recuperaveis(G, c, c.vez)[0];
+      if (volta && rnd() < 0.5) return jogar('recuperarFogo', volta.id);
+      const inimigos = c.unidades[outroLado(c.vez)];
+      const carta = fogoDoLado(G, c, c.vez).find((f) => podeUsar(c, f) && inimigos.some((u) => podeReceber(u, f)));
+      const alvos = inimigos.filter((u) => carta && podeReceber(u, carta));
       const alvo = alvos[Math.floor(rnd() * alvos.length)];
       return carta && alvo && rnd() > 0.1 ? jogar('jogarFogo', carta.id, alvo.id) : jogar('passarFogo');
     }

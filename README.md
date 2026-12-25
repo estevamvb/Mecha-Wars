@@ -40,6 +40,7 @@ npm run build    # gera a versão final em dist/
 1. **Núcleo competitivo (pronto):** seleção inicial, 4 fases, mercado, investimentos, ataques, combate, reparos e vitória.
 2. **Cartas reais (pronto):** Mechas, Pilotos, Poder de Fogo, Recursos, Territórios e versos.
 3. **Conquistas (pronto):** comuns e secretas, verificadas automaticamente.
-4. **Missões, Melhorias e Ranking:** as imagens já estão em `public/cartas`; faltam as regras.
-5. **O Império:** modos solo e cooperativo.
-6. **Partidas online:** exigem servidor ou conexão direta entre navegadores.
+4. **Melhorias (pronto):** compra e os 8 efeitos.
+5. **Missões e Ranking:** as imagens já estão em `public/cartas`; faltam as regras.
+6. **O Império:** modos solo e cooperativo.
+7. **Partidas online:** exigem servidor ou conexão direta entre navegadores.

@@ -23,6 +23,7 @@ export function visaoDoJogador(
       piloto: { ...pilhas.piloto, deck: ocultar(pilhas.piloto.deck) },
       fogo: { ...pilhas.fogo, deck: ocultar(pilhas.fogo.deck) },
       recurso: { ...pilhas.recurso, deck: ocultar(pilhas.recurso.deck) },
+      melhoria: { ...pilhas.melhoria, deck: ocultar(pilhas.melhoria.deck) },
     },
     investimento: daVez ? G.investimento : null,
     reconhecimento: daVez ? G.reconhecimento : null,

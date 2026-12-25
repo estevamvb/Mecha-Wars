@@ -24,6 +24,15 @@ funcionar. Todas podem mudar.
 | Conquistas 9 e 10 ("onde haja") | Não diz de que lado | Vale nível 10 de qualquer lado, desde o início do combate | `src/regras/conquistas.ts` |
 | Quem controla a defesa de território independente | Não diz se acumula feitos | Não acumula: só contam combates com unidades próprias | `feitosDoCombate` |
 | Recursos por estrela | "Nos seus territórios" | Estrelas de Conquistas não geram Recursos | `src/regras/vitoria.ts` |
+| Quantas Melhorias por Mecha | Não diz | Sem limite; Blindagens somam | `resistencia` |
+| Melhoria em Mecha recém-comprado | "Um Mecha do comprador" | A regra aceita; na tela, só dá para escolher Mechas que já estão na Base | `comprarNoMercado` |
+| Blindagem e Piloto | "Suporta nível +4" | O Mecha cai com Dano igual a nível + Blindagem; o Piloto cai junto com o dobro disso | `aplicarDano` |
+| Dano acima do nível, com Blindagem | Não diz | O Mecha vale zero na força, sem descontar do Piloto | `forcaUnidade` |
+| Armamento pesado | "O mecha pode utilizar qualquer valor" | Libera o lado atacante inteiro, enquanto o Mecha estiver de pé | `limiteFogo` |
+| Feixe de P.E.M. | Não diz de que lado | Só anula inimigos, e só enquanto o Mecha com o Feixe estiver de pé | `anulada` |
+| Cadência aprimorada | "Em sequência" | Encerrar a sequência passa a vez, mas não conta como passe | `disparar` |
+| Alcance aprimorado | "Antes de iniciar o combate" | 1 carta por cópia; depois vale a ordem normal do Comandante | `iniciarCombate` |
+| Corpo a corpo | "Recupere 1 carta que tenha jogado" | Vale para carta no descarte ou anexada a um inimigo; nesse caso, o Dano sai com ela | `recuperaveis` |
 | Pontos de Vitória | Não define | Pontos = estrelas | `src/regras/vitoria.ts` |
 | Desempate | Não define | Mais territórios; persistindo, empate | `src/regras/vitoria.ts` |
 
@@ -33,13 +42,13 @@ funcionar. Todas podem mudar.
   Estevam em 25/12/2026:** são a mesma arma e dão o bônus. Falta igualar o desenho nas cartas.
 - **Equilíbrio:** Titan, Aegis e Echo Runner somam 21 pontos e têm os 8 ícones de arma. Dá para cumprir a Conquista 13 já
   na seleção inicial, se os três estiverem no mercado.
-- As Conquistas 16 e 17 dependem de Melhorias e Ranking e ficam fora do deck até essa etapa.
+- A Conquista 17 depende do Ranking e fica fora do deck até essa etapa.
 - As cartas de Ranking "Ataque mortal" e "Planejamento" não têm regra no manual.
 - A arte do piloto Rhys Calder traz "IRHYS CALDER".
 
 ## Ainda fora do protótipo
 
-Missões, Melhorias, Ranking e o Império. As Missões e o modo solo dependem de decisões de regra:
+Missões, Ranking e o Império. As Missões e o modo solo dependem de decisões de regra:
 
 - **Acervo da Missão:** o preparo embaralha as cartas, mas o combate pede os Pilotos já anexados. Quem fica com quem?
 - **Modo solo:** quem controla a defesa, se não há jogador à esquerda? Quantos territórios entram em jogo?

@@ -2,9 +2,10 @@ import type { Game, LongFormMove, MoveFn } from 'boardgame.io';
 import { INVALID_MOVE } from 'boardgame.io/core';
 import { criarFogo, criarMechas, criarPilotos, criarRecursos, criarTerritorios } from '../dados/cartas';
 import { criarConquistas } from '../dados/conquistas';
+import { criarMelhorias } from '../dados/melhorias';
 import {
   conquistar, devolverAtacantes, disparar, encerrarCombate, fogoDoLado, iniciarCombate, outroLado,
-  passar, sacarDefensores, terminou, territorioDoAlvo,
+  passar, recuperar, recuperaveis, sacarDefensores, terminou, territorioDoAlvo,
 } from '../regras/combate';
 import { entregarConquistas, feitosDoCombate, type Feito } from '../regras/conquistas';
 import { REGRAS } from '../regras/config';
@@ -30,6 +31,12 @@ export interface Selecao {
   mechas: string[];
   pilotos: string[];
   fogo: string[];
+}
+
+/** Melhoria comprada e a unidade cujo Mecha a recebe. */
+export interface CompraMelhoria {
+  id: string;
+  unidadeId: string;
 }
 
 export const nomeJogador = (id: JogadorId): string => `Facção ${Number(id) + 1}`;
@@ -97,7 +104,9 @@ function continuarCombate(c: Contexto): void {
   const combate = G.combate!;
   while (!terminou(G, combate)) {
     // Quem não tem cartas ou alvos passa automaticamente.
-    const semJogada = fogoDoLado(G, combate, combate.vez).length === 0 ||
+    const semCartas = fogoDoLado(G, combate, combate.vez).length === 0 &&
+      recuperaveis(G, combate, combate.vez).length === 0;
+    const semJogada = semCartas ||
       combate.unidades[outroLado(combate.vez)].length === 0;
     if (!semJogada) {
       passarVezPara(c, combate.jogadores[combate.vez], 'combate');
@@ -128,7 +137,7 @@ const anexar = jogada(({ G, playerID }, origemId: string, destinoId: string) => 
 });
 
 const renovarMercado = jogada(({ G, random }, linha: LinhaMercado, cartaId: string) => {
-  if (G.mercadoRenovado || !['mecha', 'piloto', 'fogo'].includes(linha)) return INVALID_MOVE;
+  if (G.mercadoRenovado || !['mecha', 'piloto', 'fogo', 'melhoria'].includes(linha)) return INVALID_MOVE;
   const vagas = G.mercado[linha] as ({ id: string } | null)[];
   const vaga = vagas.findIndex((c) => c?.id === cartaId);
   if (vaga < 0) return INVALID_MOVE;
@@ -170,19 +179,32 @@ const escolherInvestimento = jogada((c, cartaId: string) => {
   irPara(c, 'reagrupamento');
 });
 
-const comprarNoMercado = jogada((c, selecao: Selecao, pagamentoIds: string[]) => {
+const comprarNoMercado = jogada((c, selecao: Selecao, pagamentoIds: string[], extra?: CompraMelhoria) => {
   const { G, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   const pedido = lerSelecao(G, selecao);
-  if (!pedido || pedido.custo === 0 || !listaDeIds(pagamentoIds)) return INVALID_MOVE;
+  if (!pedido || !listaDeIds(pagamentoIds)) return INVALID_MOVE;
+  const melhoria = extra ? G.mercado.melhoria.find((m) => m?.id === extra.id) : null;
+  // A Melhoria pode ir para um Mecha da Base ou para um comprado agora.
+  const mechaDoAlvo = extra && [...jogador.base, ...pedido.mechas.map(unidadeDeMecha)]
+    .some((u) => u.id === extra.unidadeId && u.mecha);
+  if (extra && (!melhoria || !mechaDoAlvo)) return INVALID_MOVE;
+  const custo = pedido.custo + (melhoria?.custo ?? 0);
+  if (custo === 0) return INVALID_MOVE;
   const pagamento = localizar(jogador.recursos, pagamentoIds);
   if (!pagamento) return INVALID_MOVE;
   // O excedente é desperdiçado.
-  if (pagamento.reduce((t, r) => t + r.valor, 0) < pedido.custo) return INVALID_MOVE;
+  if (pagamento.reduce((t, r) => t + r.valor, 0) < custo) return INVALID_MOVE;
   jogador.recursos = semEstas(jogador.recursos, pagamentoIds);
   G.pilhas.recurso.descarte.push(...pagamento);
   retirarDoMercado(G, jogador, pedido);
-  G.registro.push(`${nomeJogador(playerID)} gastou ${pedido.custo} no Mercado.`);
+  if (extra && melhoria) {
+    const unidade = jogador.base.find((u) => u.id === extra.unidadeId)!;
+    unidade.melhorias.push(melhoria);
+    G.mercado.melhoria = [null];
+    G.registro.push(`${nomeJogador(playerID)} instalou ${melhoria.nome} em ${unidade.mecha!.nome}.`);
+  }
+  G.registro.push(`${nomeJogador(playerID)} gastou ${custo} no Mercado.`);
   verificarConquistas(c);
   irPara(c, 'reagrupamento');
 });
@@ -296,6 +318,11 @@ const passarFogo = jogada((c) => {
   continuarCombate(c);
 });
 
+const recuperarFogo = jogada((c, cartaId: string) => {
+  if (!naVez(c) || !recuperar(c.G, c.G.combate!, cartaId)) return INVALID_MOVE;
+  continuarCombate(c);
+});
+
 /** Remove cartas de Dano pagando com Recursos de valor total igual ou maior. */
 const reparar = jogada(({ G, playerID }, danoIds: string[], pagamentoIds: string[]) => {
   const jogador = G.jogadores[playerID]!;
@@ -353,8 +380,9 @@ export const MechaWars: Game<Estado> = {
         piloto: { deck: random.Shuffle(criarPilotos()), descarte: [] },
         fogo: { deck: random.Shuffle(criarFogo()), descarte: [] },
         recurso: { deck: random.Shuffle(criarRecursos()), descarte: [] },
+        melhoria: { deck: random.Shuffle(criarMelhorias()), descarte: [] },
       },
-      mercado: { mecha: vagas(), piloto: vagas(), fogo: vagas() },
+      mercado: { mecha: vagas(), piloto: vagas(), fogo: vagas(), melhoria: [null] },
       independentes: criarTerritorios(ctx.numPlayers, random.Shuffle),
       conquistas: [],
       novasConquistas: [],
@@ -423,7 +451,7 @@ export const MechaWars: Game<Estado> = {
           investimento: { moves: { escolherInvestimento } },
           ataque: { moves: { atacar, recuar } },
           defesa: { moves: { defender } },
-          combate: { moves: { jogarFogo, passarFogo } },
+          combate: { moves: { jogarFogo, passarFogo, recuperarFogo } },
           reagrupamento: { moves: { anexar, reparar, descartar, encerrarTurno } },
         },
       },

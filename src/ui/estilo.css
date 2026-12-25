@@ -75,8 +75,8 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 
 .ampliada { border: 0; padding: 16px; background: var(--fundo); color: var(--texto); max-width: 96vw; max-height: 96dvh; }
 .ampliada::backdrop { background: #000b; }
-.ampliada > div { display: flex; justify-content: center; gap: 12px; margin-bottom: 12px; }
-.ampliada img { width: auto; height: auto; max-width: 100%; max-height: calc(96dvh - 110px); object-fit: contain; border-radius: 10px; }
+.ampliada > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.ampliada img { width: auto; height: auto; max-width: min(100%, 420px); max-height: calc(96dvh - 110px); object-fit: contain; border-radius: 10px; }
 .ampliada button { display: block; margin: 0 auto; }
 
 .territorios { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 130px)); gap: 8px; margin-bottom: 14px; }
@@ -89,7 +89,8 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 
 .unidades { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 210px)); gap: 8px; margin-bottom: 14px; }
 .unidades > p { color: var(--suave); grid-column: 1 / -1; }
-.unidade-face { width: 100%; height: 100%; border: 0; background: none; padding: 8px; display: grid; gap: 6px; text-align: left; color: var(--texto); align-content: start; }
+.unidade { display: flex; flex-direction: column; }
+.unidade-face { width: 100%; flex: 1; border: 0; background: none; padding: 8px; display: grid; gap: 6px; text-align: left; color: var(--texto); align-content: start; }
 .unidade-face strong { font: 700 18px/1.3 var(--titulo); padding-right: 34px; }
 .unidade-face em { font: 400 14px Barlow, sans-serif; color: var(--amarelo); margin-left: 6px; }
 .partes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -108,6 +109,10 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
   font: 600 15px/1.25 Barlow, sans-serif; background: var(--fundo); border: 2px solid #8a6a35; border-radius: 7px; }
 .conquista small { display: block; color: #ffd766; font: 400 14px/1.2 Barlow, sans-serif; }
 .avisos { list-style: none; padding: 10px 16px; background: #4a3512; border-left: 6px solid var(--amarelo); font-weight: 600; }
+
+.efeito { grid-column: span 3; align-self: center; color: var(--suave); font-size: 15px; }
+.instaladas { display: flex; flex-wrap: wrap; gap: 4px; }
+.instaladas > span { font: 600 14px/1.1 var(--titulo); padding: 3px 6px; border-radius: 3px; background: #1d4f74; }
 
 /* Combate */
 .arena { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; background: #20201f; margin-inline: -16px; padding: 16px; }

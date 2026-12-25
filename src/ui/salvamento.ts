@@ -5,7 +5,7 @@ export interface PartidaSalva {
 }
 
 /** Aumente ao mudar as cartas ou o formato do estado: partidas antigas deixam de ser oferecidas. */
-const VERSAO = 3;
+const VERSAO = 4;
 const CHAVE = `mecha-wars:partida:v${VERSAO}`;
 
 /** O armazenamento pode estar bloqueado (janela anônima, página embutida). */

@@ -13,7 +13,7 @@ function todasAsCartas(G: Estado): string[] {
   return [
     ...Object.values(G.pilhas).flatMap((p) => [...p.deck, ...p.descarte]),
     ...Object.values(G.mercado).flat(),
-    ...unidades.flatMap((u) => [u.mecha, u.piloto, ...u.danos]),
+    ...unidades.flatMap((u) => [u.mecha, u.piloto, ...u.danos, ...u.melhorias]),
     ...Object.values(G.jogadores).flatMap((j) => [
       ...j.recursos, ...j.fogo, ...j.territorios.map((t) => t.carta)]),
     ...G.independentes,

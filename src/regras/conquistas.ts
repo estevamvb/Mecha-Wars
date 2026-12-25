@@ -36,6 +36,7 @@ const POR_POSSE: Record<number, (j: Jogador) => boolean> = {
     return armas.filter((a, i) => armas.findIndex((b) => mesmaArma(a, b)) === i).length >= 8;
   },
   15: (j) => j.territorios.filter((t) => t.carta.estrelas >= 2).length >= 2,
+  16: (j) => j.base.filter((u) => u.mecha && u.melhorias.length > 0).length >= 4,
 };
 
 /** Conquistas que dependem do combate recém-encerrado. */

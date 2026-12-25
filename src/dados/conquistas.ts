@@ -17,8 +17,8 @@ const CARTAS: { numero: number; texto: string; cor?: Cor; minJogadores?: number;
   { numero: 13, texto: 'Possuir todos os 8 tipos de ícones de armas nos mechas em jogo' },
   { numero: 14, texto: 'Conquistar um território de um jogador adversário' },
   { numero: 15, texto: 'Conquistar 2 territórios de 2 ou mais estrelas' },
-  // Dependem de Melhorias e Ranking, ainda não programados: ficam fora do deck por enquanto.
-  { numero: 16, texto: 'Possuir pelo menos 4 mechas com pelo menos 1 melhoria cada', pendente: true },
+  { numero: 16, texto: 'Possuir pelo menos 4 mechas com pelo menos 1 melhoria cada' },
+  // Depende do Ranking, ainda não programado: fica fora do deck por enquanto.
   { numero: 17, texto: 'Possuir um total de 3 cartas de Ranking em seus pilotos em jogo', pendente: true },
   { numero: 18, texto: 'Utilizar em um combate um total de 30 ou mais níveis em Poder de Fogo' },
   { numero: 19, texto: 'Atacar com 4 ou mais pilotos anexados a mechas com os quais possua especialidade' },

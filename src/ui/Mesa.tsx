@@ -2,12 +2,12 @@ import { useState, type ReactNode } from 'react';
 import type { BoardProps } from 'boardgame.io/react';
 import piloto from '../assets/piloto.jpg';
 import { nomeJogador, tamanhoMao, type Etapa } from '../jogo/MechaWars';
-import { fogoDoLado, forcaTotal, limiteFogo, outroLado } from '../regras/combate';
+import { anulada, fogoDoLado, forcaTotal, limiteFogo, outroLado, podeUsar, recuperaveis } from '../regras/combate';
 import { REGRAS } from '../regras/config';
 import type {
   Combate, Estado, FimDeJogo, Fogo, Jogador, JogadorId, LinhaMercado, Unidade,
 } from '../regras/tipos';
-import { forcaUnidade, prontas, soma } from '../regras/unidades';
+import { forcaUnidade, podeReceber, prontas, soma } from '../regras/unidades';
 import { estrelas, estrelasDosTerritorios } from '../regras/vitoria';
 import { Carta, CartaTerritorio, Estrelas, FichaUnidade, ItemConquista, VagaVazia, Verso, type CartaDeMao } from './Cartas';
 import { Ampliador } from './Ampliar';
@@ -97,7 +97,8 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     pilotos: noMercado(G.mercado.piloto).map((c) => c.id),
     fogo: noMercado(G.mercado.fogo).map((c) => c.id),
   };
-  const custo = soma([
+  const melhoria = G.mercado.melhoria.find((m) => m && marcado(m.id)) ?? null;
+  const custo = (melhoria?.custo ?? 0) + soma([
     ...noMercado<CartaNivel>(G.mercado.mecha), ...noMercado<CartaNivel>(G.mercado.piloto),
     ...noMercado<CartaNivel>(G.mercado.fogo)]);
   const pagamento = visivel ? eu.recursos.filter((r) => marcado(r.id)) : [];
@@ -117,6 +118,10 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
   const cliqueNaUnidade = (u: Unidade): (() => void) | undefined => {
     if (!visivel) return undefined;
     if (etapa === 'preparacao' || etapa === 'reagrupamento') return () => organizar(u);
+    // Ao comprar uma Melhoria, o clique escolhe o Mecha que a recebe (um por vez).
+    if (etapa === 'acao' && melhoria && u.mecha) {
+      return () => setSel((s) => [...s.filter((id) => !eu.base.some((x) => x.id === id)), u.id]);
+    }
     const escolhendo = etapa === 'ataque' || etapa === 'defesa';
     return escolhendo && prontas(eu).some((p) => p.id === u.id) ? () => alternar(u.id) : undefined;
   };
@@ -152,14 +157,17 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
       Receber {plural(1 + estrelasDosTerritorios(eu), 'Recurso', 'Recursos')}</button>;
   } else if (etapa === 'acao') {
     titulo = 'Escolha 1 ação';
-    texto = custo > 0
+    texto = melhoria && !minhasUnidades[0]
+      ? `${melhoria.nome}: ${melhoria.texto} Toque no Mecha da sua Base que vai recebê-la.`
+      : custo > 0
       ? `Compra: custo ${custo}, pagamento ${pago}. Marque Recursos na sua mão até cobrir o custo.`
       : podeAtacar
         ? 'Compre no mercado, ataque um território ou invista.'
         : 'Compre no mercado ou invista. Para atacar, você precisa de uma unidade pronta e de Poder de Fogo na mão.';
     acoes = <>
-      <button className="principal" disabled={custo === 0 || pago < custo}
-        onClick={() => jogar('comprarNoMercado', pedido, pagamento.map((r) => r.id))}>Comprar</button>
+      <button className="principal" disabled={custo === 0 || pago < custo || (melhoria !== null && !minhasUnidades[0])}
+        onClick={() => jogar('comprarNoMercado', pedido, pagamento.map((r) => r.id),
+          melhoria ? { id: melhoria.id, unidadeId: minhasUnidades[0]!.id } : undefined)}>Comprar</button>
       <button onClick={() => jogar('investir')}>Investir</button>
     </>;
   } else if (etapa === 'investimento') {
@@ -199,9 +207,13 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     titulo = G.combate!.vez === 'ataque' ? 'Seu disparo no ataque' : 'Seu disparo na defesa';
     texto = sel.length > 0
       ? 'Agora toque no alvo inimigo.'
+      : G.combate!.previos.length > 0
+      ? 'Alcance aprimorado: jogue 1 carta antes de o combate começar, ou passe.'
+      : G.combate!.rajada
+      ? 'Cadência aprimorada: continue com cartas de valor 5 ou menor, ou encerre a sequência.'
       : `${G.combate!.fogoDefesa && G.combate!.vez === 'defesa' ? `A ${nomeJogador(ator)} controla a defesa do território. ` : ''}` +
         'Escolha uma carta de Poder de Fogo, ou passe. O combate termina quando os dois lados passam em seguida.';
-    acoes = <button onClick={() => jogar('passarFogo')}>Passar</button>;
+    acoes = <button onClick={() => jogar('passarFogo')}>{G.combate!.rajada ? 'Encerrar sequência' : 'Passar'}</button>;
   } else {
     const r = G.ultimoCombate;
     titulo = !r ? 'Reagrupe suas forças'
@@ -247,6 +259,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
       {G.combate ? (
         <Arena G={G} combate={G.combate} ativo={visivel} carta={sel[0] ?? null}
           escolherCarta={(id) => setSel((s) => (s[0] === id ? [] : [id]))}
+          recuperar={(id) => jogar('recuperarFogo', id)}
           atirar={(alvoId) => jogar('jogarFogo', sel[0], alvoId)} />
       ) : (
         <div className="centro">
@@ -272,6 +285,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
           )}
           <Mercado G={G} marcado={marcado}
             clicar={visivel && (etapa === 'selecao' || etapa === 'acao') ? alternar : undefined}
+            comprarMelhoria={visivel && etapa === 'acao' && eu.base.some((u) => u.mecha) ? alternar : undefined}
             trocar={visivel && etapa === 'preparacao' && !G.mercadoRenovado
               ? (linha, id) => jogar('renovarMercado', linha, id) : undefined} />
         </div>
@@ -371,12 +385,14 @@ function Conquistas({ jogador, mostrarSecreta }: { jogador: Jogador; mostrarSecr
   );
 }
 
-function Mercado({ G, marcado, clicar, trocar }: {
+function Mercado({ G, marcado, clicar, comprarMelhoria, trocar }: {
   G: Estado;
   marcado: (id: string) => boolean;
   clicar?: ((id: string) => void) | undefined;
+  comprarMelhoria?: ((id: string) => void) | undefined;
   trocar?: ((linha: LinhaMercado, id: string) => void) | undefined;
 }) {
+  const melhoria = G.mercado.melhoria[0];
   return (
     <section>
       <h3>Mercado</h3>
@@ -390,21 +406,33 @@ function Mercado({ G, marcado, clicar, trocar }: {
           ) : <VagaVazia key={i} />)}
         </div>
       ))}
+      <div className="mercado-linha">
+        <Verso tipo="melhoria" quantidade={G.pilhas.melhoria.deck.length} nome="No deck" />
+        {melhoria ? <>
+          <Carta carta={melhoria} marcada={marcado(melhoria.id)} aoClicar={comprarMelhoria && (() => comprarMelhoria(melhoria.id))}>
+            {trocar && <button className="trocar" onClick={() => trocar('melhoria', melhoria.id)}>Trocar</button>}
+          </Carta>
+          <p className="efeito">{melhoria.texto}</p>
+        </> : <VagaVazia />}
+      </div>
     </section>
   );
 }
 
-function Arena({ G, combate, ativo, carta, escolherCarta, atirar }: {
+function Arena({ G, combate, ativo, carta, escolherCarta, recuperar, atirar }: {
   G: Estado;
   combate: Combate;
   ativo: boolean;
   carta: string | null;
   escolherCarta: (id: string) => void;
+  recuperar: (id: string) => void;
   atirar: (alvoId: string) => void;
 }) {
   const { vez } = combate;
   const limite = limiteFogo(combate, vez);
   const cartas: Fogo[] = ativo ? fogoDoLado(G, combate, vez) : [];
+  const escolhida = cartas.find((f) => f.id === carta);
+  const devolviveis = ativo ? recuperaveis(G, combate, vez) : [];
   return (
     <section className="arena">
       {(['ataque', 'defesa'] as const).map((lado) => (
@@ -415,21 +443,31 @@ function Arena({ G, combate, ativo, carta, escolherCarta, atirar }: {
           <div className="unidades">
             {combate.unidades[lado].length === 0 && <p>Sem unidades.</p>}
             {combate.unidades[lado].map((u) => (
-              <FichaUnidade key={u.id} unidade={{ ...u, destacada: false }}
-                aoClicar={ativo && carta && lado === outroLado(vez) ? () => atirar(u.id) : undefined} />
+              <FichaUnidade key={u.id} unidade={{ ...u, destacada: false }} anulada={anulada(combate, lado, u)}
+                aoClicar={escolhida && lado === outroLado(vez) && podeReceber(u, escolhida) ? () => atirar(u.id) : undefined} />
             ))}
           </div>
         </div>
       ))}
       <div className="municao">
-        <h3>Poder de Fogo {vez === 'ataque' ? <small>até nível {limite}</small> : <small>qualquer nível</small>}</h3>
+        <h3>Poder de Fogo <small>{combate.rajada ? 'até nível 5' : limite === Infinity ? 'qualquer nível' : `até nível ${limite}`}</small></h3>
         <div className="mao">
           {!ativo && <p>Cartas ocultas.</p>}
           {cartas.map((f) => (
-            <Carta key={f.id} carta={f} marcada={carta === f.id} desativada={f.nivel > limite}
+            <Carta key={f.id} carta={f} marcada={carta === f.id} desativada={!podeUsar(combate, f)}
               aoClicar={() => escolherCarta(f.id)} />
           ))}
         </div>
+        {devolviveis.length > 0 && <>
+          <h3>Corpo a corpo <small>recupere 1 carta que você jogou</small></h3>
+          <div className="mao">
+            {devolviveis.map((f) => (
+              <Carta key={f.id} carta={f}>
+                <button className="trocar" onClick={() => recuperar(f.id)}>Recuperar</button>
+              </Carta>
+            ))}
+          </div>
+        </>}
       </div>
     </section>
   );

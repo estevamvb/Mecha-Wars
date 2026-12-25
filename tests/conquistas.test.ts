@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { criarConquistas } from '../src/dados/conquistas';
 import { criarMechas, criarTerritorios } from '../src/dados/cartas';
+import { criarMelhorias } from '../src/dados/melhorias';
 import { cumpriu, entregarConquistas, type Feito } from '../src/regras/conquistas';
 import type { Conquista, Cor, Estado, Jogador } from '../src/regras/tipos';
 import { estrelas } from '../src/regras/vitoria';
@@ -19,11 +20,14 @@ const posse = (...ids: string[]) => jogador({
     .map((t) => ({ carta: t, protecao: 0 })) });
 const comMechas = (...ms: ReturnType<typeof mecha>[]) => jogador({ base: ms.map((m) => unidade(m, null)) });
 
+const comMelhorias = (...n: number[]) => jogador({ base: n.map((k, i) => ({
+  ...unidade(mecha(1, `m${i}`), null), melhorias: criarMelhorias().slice(0, k) })) });
+
 describe('deck de Conquistas', () => {
   it('remove cartas para mais jogadores, cores ausentes e as que dependem de outras etapas', () => {
     const duas = criarConquistas(2, ['azul', 'verde']).map((c) => c.numero);
-    expect(duas).toEqual([3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20]);
-    expect(criarConquistas(4, CORES)).toHaveLength(18);
+    expect(duas).toEqual([3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20]);
+    expect(criarConquistas(4, CORES)).toHaveLength(19);
   });
   it('toda Conquista tem imagem', () => {
     for (const c of criarConquistas(4, CORES)) expect(existsSync(`public/cartas/${c.imagem}.webp`)).toBe(true);
@@ -48,6 +52,7 @@ describe('condições', () => {
     [13, [comMechas(real('Titan'), real('Aegis'), real('Echo Runner'))], [comMechas(real('Titan'), real('Aegis'))]],
     [14, [jogador(), feito({ tomouDeRival: true })], [jogador(), feito({ venceu: true })]],
     [15, [posse('azul-2', 'verde-3')], [posse('azul-2', 'verde-1')]],
+    [16, [comMelhorias(1, 1, 1, 1)], [comMelhorias(3, 1, 1, 0)]],
     [18, [jogador(), feito({ fogoUsado: 30 })], [jogador(), feito({ fogoUsado: 29 })]],
     [19, [jogador(), feito({ especialistasNoAtaque: 4 })], [jogador(), feito({ especialistasNoAtaque: 3 })]],
     [20, [jogador(), feito({ mechasDestruidos: [10, 10], pilotosEliminados: [10] })],

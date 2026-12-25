@@ -22,4 +22,5 @@ export function reporMercado(G: Estado, embaralhar: Embaralhar): void {
   repor(G.mercado.mecha, G.pilhas.mecha);
   repor(G.mercado.piloto, G.pilhas.piloto);
   repor(G.mercado.fogo, G.pilhas.fogo);
+  repor(G.mercado.melhoria, G.pilhas.melhoria);
 }
