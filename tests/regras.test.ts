@@ -4,7 +4,7 @@ import { criarFogo, criarMechas, criarPilotos, criarRecursos, criarTerritorios }
 import { nivelComandante } from '../src/regras/combate';
 import { comprar } from '../src/regras/pilhas';
 import type { Jogador } from '../src/regras/tipos';
-import { anexarPiloto, aplicarDano, forcaUnidade } from '../src/regras/unidades';
+import { anexarPiloto, aplicarDano, bonusEspecialidade, forcaUnidade } from '../src/regras/unidades';
 import { fogo, mecha, piloto, unidade } from './apoio';
 
 const jogador = (...base: Jogador['base']): Jogador =>
@@ -100,6 +100,18 @@ describe('baralho real', () => {
     const cartas = [...Object.values(baralhos).flat(), ...criarTerritorios(4, (x) => x)];
     const faltando = cartas.filter((c) => !existsSync(`public/cartas/${c.imagem}.webp`));
     expect(faltando.map((c) => c.imagem)).toEqual([]);
+  });
+  it('todo Piloto combina com pelo menos 2 modelos de Mecha', () => {
+    const modelos = baralhos.mechas.filter((m) => m.id.endsWith('a'));
+    for (const p of baralhos.pilotos) {
+      const pares = modelos.filter((m) => bonusEspecialidade(unidade(m, p)) > 0);
+      expect(pares.length, p.nome).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('o canhão dos Pilotos combina com a munição dos Mechas', () => {
+    const xara = baralhos.pilotos.find((p) => p.nome === 'Xara Pulse')!;
+    const pares = baralhos.mechas.filter((m) => bonusEspecialidade(unidade(m, xara)) > 0);
+    expect([...new Set(pares.map((m) => m.nome))]).toEqual(['Vanguard', 'Thunderstrike', 'Aegis']);
   });
   it('os Mechas somam 8 tipos de ícone, como pede a Conquista 13', () => {
     expect(new Set(baralhos.mechas.flatMap((m) => m.armas)).size).toBe(8);

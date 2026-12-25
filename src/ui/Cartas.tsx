@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Arma, Fogo, Mecha, Piloto, Recurso, Territorio, Unidade } from '../regras/tipos';
-import { bonusEspecialidade, ehUnidadeDeCombate, forcaUnidade, soma } from '../regras/unidades';
+import { bonusEspecialidade, ehUnidadeDeCombate, forcaUnidade, mesmaArma, soma } from '../regras/unidades';
 import { BotaoAmpliar, urlCarta, urlIcone, type Figura } from './Ampliar';
 
 /** Descrição do desenho de cada ícone; o manual não dá nomes às armas. */
@@ -12,7 +12,7 @@ const NOME_ARMA: Record<Arma, string> = {
 const Armas = ({ armas, destaque }: { armas: Arma[]; destaque?: Arma | undefined }) => (
   <span className="armas">
     {armas.map((a) => (
-      <img key={a} src={urlIcone(a)} alt={NOME_ARMA[a]} title={NOME_ARMA[a]} className={a === destaque ? 'combina' : ''} />
+      <img key={a} src={urlIcone(a)} alt={NOME_ARMA[a]} title={NOME_ARMA[a]} className={destaque && mesmaArma(a, destaque) ? 'combina' : ''} />
     ))}
   </span>
 );

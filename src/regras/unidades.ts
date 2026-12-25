@@ -1,5 +1,5 @@
 import { PROVISORIO } from './config';
-import type { Fogo, Jogador, Mecha, Piloto, Unidade } from './tipos';
+import type { Arma, Fogo, Jogador, Mecha, Piloto, Unidade } from './tipos';
 
 export const soma = (cartas: { nivel: number }[]): number =>
   cartas.reduce((total, carta) => total + carta.nivel, 0);
@@ -20,8 +20,12 @@ export const ehUnidadeDeCombate = (u: Unidade): boolean => u.mecha !== null && u
 export const prontas = (jogador: Jogador): Unidade[] =>
   jogador.base.filter((u) => ehUnidadeDeCombate(u) && !u.destacada);
 
+/** Canhão (nos Pilotos) e munição (nos Mechas) são dois desenhos da mesma arma. */
+const tipoDeArma = (arma: Arma): Arma => (arma === 'canhao' ? 'municao' : arma);
+export const mesmaArma = (a: Arma, b: Arma): boolean => tipoDeArma(a) === tipoDeArma(b);
+
 export const bonusEspecialidade = (u: Unidade): number =>
-  u.mecha && u.piloto && u.mecha.armas.includes(u.piloto.especialidade)
+  u.mecha && u.piloto && u.mecha.armas.some((a) => mesmaArma(a, u.piloto!.especialidade))
     ? PROVISORIO.bonusEspecialidade
     : 0;
 

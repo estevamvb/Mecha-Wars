@@ -5,7 +5,6 @@ funcionar. Todas podem mudar.
 
 | Ponto | O que o manual diz | O que o protótipo faz | Onde mudar |
 | --- | --- | --- | --- |
-| Ícone "canhão" | O bônus exige que o ícone do Piloto coincida com o do Mecha | Segue a arte: Xara Pulse, Corin Ashar, Selene Kaor, Yara Quillon e Valen Torque nunca recebem o bônus, pois nenhum Mecha tem o ícone deles | `src/dados/cartas.ts` |
 | Territórios roxos | Prevê até 4 filas; o baralho tem 5 cores | Sorteia entre vermelho, amarelo, azul e verde; nenhuma Conquista cita o roxo | `src/dados/cartas.ts` |
 | Nomes dos ícones de arma | Não traz | Descrevem o desenho: munição, labareda, explosão, impacto, meteoro, mísseis, metralhadora, lança, canhão | `src/ui/Cartas.tsx` |
 | Bônus de Especialidade | Existe, sem valor | +2 | `src/regras/config.ts` |
@@ -22,8 +21,8 @@ funcionar. Todas podem mudar.
 
 ## Divergências entre as cartas e o manual
 
-- O ícone de munição está em 3 Mechas (Vanguard, Thunderstrike e Aegis), mas em nenhum Piloto. O ícone de canhão está em
-  5 Pilotos, mas em nenhum Mecha. Podem ser duas versões do mesmo ícone.
+- O ícone de munição está em 3 Mechas e em nenhum Piloto; o de canhão, em 5 Pilotos e em nenhum Mecha. **Decidido por
+  Estevam em 25/12/2026:** são a mesma arma e dão o bônus. Falta igualar o desenho nas cartas.
 - As cartas de Ranking "Ataque mortal" e "Planejamento" não têm regra no manual.
 - A arte do piloto Rhys Calder traz "IRHYS CALDER".
 
