@@ -9,7 +9,7 @@ import {
 import { REGRAS } from '../regras/config';
 import { atendeRequisito, podeInvestir } from '../regras/missoes';
 import type {
-  Combate, Estado, FimDeJogo, Fogo, Jogador, JogadorId, Lado, LinhaMercado, MissaoAtiva, Unidade,
+  Combate, Estado, FimDeJogo, Fogo, Jogador, JogadorId, Lado, LinhaMercado, Unidade,
 } from '../regras/tipos';
 import { forcaUnidade, podeReceber, prontas, soma } from '../regras/unidades';
 import { estrelas, estrelasDosTerritorios } from '../regras/vitoria';
@@ -116,7 +116,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
   const excesso = Math.max(0, tamanhoMao(eu) - REGRAS.limiteMao);
   const podeAtacar = visivel && etapa === 'acao' && prontas(eu).length > 0 && eu.fogo.length > 0;
 
-  const missao = G.missao?.carta;
+  const { missao } = G;
   const aptas = missao ? prontas(eu).filter((u) => atendeRequisito(missao, u)) : [];
   const podeTentarMissao = podeAtacar && custo === 0 && !emMissao && aptas.length > 0;
   const trocarModo = (ligar: boolean) => { setSel([]); setEmMissao(ligar); };
@@ -174,7 +174,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     const forca = minhasUnidades.reduce((t, u) => t + forcaUnidade(u, 'ataque'), 0);
     titulo = `Missão ${missao.nome}`;
     texto = `${missao.texto} Toque nas unidades que vão. Cada Mecha exige 1 Poder de Fogo na mão, e você tem ${eu.fogo.length}. ` +
-      `Defesa: ${missao.unidades} unidades e ${missao.fogo} Poder de Fogo. Força escolhida: ${forca}.`;
+      `Defesa: ${missao.unidades} unidades e ${missao.fogo} Poder de Fogo, sacados dos decks. Força escolhida: ${forca}.`;
     acoes = <>
       <button className="principal" disabled={!podeInvestir(missao, minhasUnidades) || sel.length > eu.fogo.length}
         onClick={() => jogar('investirEmMissao', sel)}>Iniciar missão</button>
@@ -337,10 +337,11 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
                   </CartaTerritorio>
                 ))}
               </div>
-              <h3>Missão ativa <small>1 carta do Acervo é revelada por turno</small></h3>
-              {G.missao ? <PainelMissao missao={G.missao}>
+              <h3>Missão ativa <small>fica na mesa até alguém investir nela</small></h3>
+              <div className="missao-ativa">
+                {missao ? <ItemMissao carta={missao} /> : <p>Não há mais missões.</p>}
                 {podeTentarMissao && <button onClick={() => trocarModo(true)}>Tentar a missão</button>}
-              </PainelMissao> : <p>Não há mais missões.</p>}
+              </div>
               <h3>Conquistas comuns <small>1 estrela para quem cumprir primeiro</small></h3>
               <div className="conquistas">
                 {G.conquistas.length === 0 && <p>Todas foram cumpridas.</p>}
@@ -447,22 +448,6 @@ function Conquistas({ jogador, mostrarSecreta }: { jogador: Jogador; mostrarSecr
       )}
       {missoes.map((m) => <ItemMissao key={m.id} carta={m} rotulo="Missão cumprida" />)}
       {conquistas.map((c) => <ItemConquista key={c.id} carta={c} rotulo="Cumprida: +1 estrela" />)}
-    </div>
-  );
-}
-
-/** Missão ativa com o Acervo: cartas reveladas e quantas seguem ocultas. */
-function PainelMissao({ missao, children }: { missao: MissaoAtiva; children: ReactNode }) {
-  const abertas = missao.acervo.flatMap((c) => (c.revelada && c.carta ? [c.carta] : []));
-  const ocultas = missao.acervo.length - abertas.length;
-  return (
-    <div className="missao-ativa">
-      <ItemMissao carta={missao.carta} />
-      <div className="mao">
-        {ocultas > 0 && <Verso tipo="missao" quantidade={ocultas} nome="Ocultas" />}
-        {abertas.map((c) => <Carta key={c.id} carta={c} />)}
-      </div>
-      {children}
     </div>
   );
 }

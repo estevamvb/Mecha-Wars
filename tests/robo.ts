@@ -57,7 +57,7 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
         const alvo = alvos[Math.floor(rnd() * alvos.length)];
         if (alvo && jogar('reconhecer', { territorioId: alvo.territorioId, dono: alvo.dono })) return true;
       }
-      const missao = G.missao?.carta;
+      const missao = G.missao;
       if (missao) {
         const aptas = prontas(eu).filter((u) => atendeRequisito(missao, u))
           .slice(0, Math.min(eu.fogo.length, missao.maxMechas ?? Infinity));

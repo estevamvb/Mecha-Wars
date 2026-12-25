@@ -72,7 +72,7 @@ export function Carta({ carta, marcada = false, aoClicar, desativada = false, ch
 
 export const VagaVazia = () => <div className="carta vaga" aria-label="Vaga vazia" />;
 
-export type TipoVerso = 'mecha' | 'piloto' | 'fogo' | 'recurso' | 'melhoria' | 'missao';
+export type TipoVerso = 'mecha' | 'piloto' | 'fogo' | 'recurso' | 'melhoria';
 
 /** Pilha de cartas viradas para baixo, com a quantidade. */
 export const Verso = ({ tipo, quantidade, nome }: { tipo: TipoVerso; quantidade: number; nome: string }) => (

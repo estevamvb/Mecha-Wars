@@ -86,7 +86,7 @@ export interface Missao {
   imagem: string;
   nome: string;
   texto: string;
-  /** Mechas, cada um com 1 Piloto, e cartas de Poder de Fogo do Acervo. */
+  /** Mechas, cada um com 1 Piloto, e cartas de Poder de Fogo que a defesa saca ao começar. */
   unidades: number;
   fogo: number;
   estrelas: number;
@@ -95,17 +95,6 @@ export interface Missao {
   maxMechas?: number;
   /** Interceptação: quem ataca usa no máximo 1 Poder de Fogo por Mecha enviado. */
   umaCartaPorMecha?: true;
-}
-
-export interface CartaDoAcervo {
-  /** null na visão dos jogadores, enquanto não for revelada. */
-  carta: Mecha | Piloto | Fogo | null;
-  revelada: boolean;
-}
-
-export interface MissaoAtiva {
-  carta: Missao;
-  acervo: CartaDoAcervo[];
 }
 
 export interface Conquista {
@@ -259,7 +248,8 @@ export interface Estado {
   pilhas: Pilhas;
   mercado: Mercado;
   independentes: Territorio[];
-  missao: MissaoAtiva | null;
+  /** A única Missão revelada. */
+  missao: Missao | null;
   promocao: Promocao | null;
   /** Conquistas comuns ainda disponíveis. */
   conquistas: Conquista[];

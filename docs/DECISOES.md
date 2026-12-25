@@ -33,8 +33,7 @@ funcionar. Todas podem mudar.
 | Cadência aprimorada | "Em sequência" | Encerrar a sequência passa a vez, mas não conta como passe | `disparar` |
 | Alcance aprimorado | "Antes de iniciar o combate" | 1 carta por cópia; depois vale a ordem normal do Comandante | `iniciarCombate` |
 | Corpo a corpo | "Recupere 1 carta que tenha jogado" | Vale para carta no descarte ou anexada a um inimigo; nesse caso, o Dano sai com ela | `recuperaveis` |
-| Pares do Acervo | Não diz; Estevam explicou que se formam ao investir, como no território independente | As cartas saem do Acervo já preparado, 1º Mecha com 1º Piloto, na ordem de revelação. **Aguarda confirmação:** a alternativa é sacar dos decks na hora | `formarDefensores` |
-| Revelar carta do Acervo | "À sua escolha" | Automático no início do turno: as cartas ocultas são iguais para quem escolhe | `avancarMissao` |
+| Deck de Missões esgotado | Não diz | As fracassadas são reembaralhadas; as cumpridas ficam com quem venceu | `novaMissao` |
 | Limite de Mechas na Missão | Só no ataque a território e na referência rápida | Também vale: Mechas enviados até o número de Poder de Fogo na mão | `investirEmMissao` |
 | Interceptação | "1 Poder de Fogo por mecha" | Limita só quem investe, pelo número de Mechas enviados; conta também cartas gastas em habilidades | `cartasRestantes` |
 | Estrelas de Missão | "Para a contagem de Estrelas" | Contam para a vitória, mas não geram Recursos | `src/regras/vitoria.ts` |
@@ -49,6 +48,12 @@ funcionar. Todas podem mudar.
 | Conquista 18 | "Utilizar 30 ou mais níveis" | Conta só cartas disparadas, não as gastas em habilidades | `disparar` |
 | Pontos de Vitória | Não define | Pontos = estrelas | `src/regras/vitoria.ts` |
 | Desempate | Não define | Mais territórios; persistindo, empate | `src/regras/vitoria.ts` |
+
+## Decidido por Estevam em 25/12/2026
+
+- **Missões:** o Acervo é a pilha de Missões, com uma única carta revelada. Ela só sai quando alguém investe, vencendo ou
+  perdendo, e então a próxima é revelada. A defesa é sacada do topo dos decks na hora e descartada depois; nenhuma carta
+  fica reservada. Substitui a regra do manual v1.0 de preparar um Acervo e revelar 1 carta por turno.
 
 ## Divergências entre as cartas e o manual
 

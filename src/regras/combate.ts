@@ -121,11 +121,11 @@ function concluirPrevio(c: Combate): void {
   else definirQuemComeca(c);
 }
 
-/** Saca 1 Mecha, 1 Piloto e 1 Poder de Fogo por estrela do território. */
-export function sacarDefensores(G: Estado, estrelas: number, embaralhar: Embaralhar) {
-  const mechas = comprar(G.pilhas.mecha, estrelas, embaralhar);
-  const pilotos = comprar(G.pilhas.piloto, estrelas, embaralhar);
-  const fogo = comprar(G.pilhas.fogo, estrelas, embaralhar);
+/** Saca a defesa do topo dos decks e anexa 1 Piloto a cada Mecha, na ordem em que saem. */
+export function sacarDefensores(G: Estado, quantos: number, cartasDeFogo: number, embaralhar: Embaralhar) {
+  const mechas = comprar(G.pilhas.mecha, quantos, embaralhar);
+  const pilotos = comprar(G.pilhas.piloto, quantos, embaralhar);
+  const fogo = comprar(G.pilhas.fogo, cartasDeFogo, embaralhar);
   const unidades = mechas.map((mecha, i) => ({
     ...unidadeDeMecha(mecha), piloto: pilotos[i] ?? null, destacada: true,
   }));

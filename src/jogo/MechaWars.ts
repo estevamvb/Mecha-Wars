@@ -12,7 +12,7 @@ import {
 } from '../regras/combate';
 import { entregarConquistas, feitosDoCombate, type Feito } from '../regras/conquistas';
 import { REGRAS } from '../regras/config';
-import { avancarMissao, formarDefensores, novaMissao, podeInvestir } from '../regras/missoes';
+import { novaMissao, podeInvestir } from '../regras/missoes';
 import { comprar, garantir, reporMercado } from '../regras/pilhas';
 import type {
   Alvo, Estado, Jogador, JogadorId, LinhaMercado, Mecha, Piloto, Fogo, Unidade,
@@ -268,7 +268,8 @@ const atacar = jogada((c, unidadeIds: string[]) => {
   G.reconhecimento = null;
 
   if (alvo.dono === null) {
-    const { unidades, fogo } = sacarDefensores(G, territorio.estrelas, random.Shuffle);
+    // Por estrela: 1 Mecha, 1 Piloto e 1 Poder de Fogo.
+    const { unidades, fogo } = sacarDefensores(G, territorio.estrelas, territorio.estrelas, random.Shuffle);
     // Quem está à esquerda do atacante controla a defesa do território.
     const esquerda = ctx.playOrder[(ctx.playOrderPos + 1) % ctx.numPlayers]!;
     iniciarCombate(G, {
@@ -282,17 +283,17 @@ const atacar = jogada((c, unidadeIds: string[]) => {
   passarVezPara(c, alvo.dono, 'defesa');
 });
 
-/** Ação Investir em uma Missão: envia as unidades e revela todo o Acervo. */
+/** Ação Investir em uma Missão: envia as unidades e saca a defesa do topo dos decks. */
 const investirEmMissao = jogada((c, unidadeIds: string[]) => {
   const { G, ctx, random, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   if (!G.missao || !listaDeIds(unidadeIds)) return INVALID_MOVE;
   const atacantes = localizar(prontas(jogador), unidadeIds);
-  if (!atacantes || !podeInvestir(G.missao.carta, atacantes)) return INVALID_MOVE;
+  if (!atacantes || !podeInvestir(G.missao, atacantes)) return INVALID_MOVE;
   if (atacantes.length > jogador.fogo.length) return INVALID_MOVE;
 
-  const missao = G.missao.carta;
-  const { unidades, fogo } = formarDefensores(G);
+  const { missao } = G;
+  const { unidades, fogo } = sacarDefensores(G, missao.unidades, missao.fogo, random.Shuffle);
   G.missao = null;
   retirarDaBase(jogador, atacantes);
   for (const u of atacantes) u.destacada = true;
@@ -514,7 +515,6 @@ export const MechaWars: Game<Estado> = {
           G.mercadoRenovado = false;
           G.ultimoCombate = null;
           G.novasConquistas = [];
-          avancarMissao(G, random.Shuffle);
           reporMercado(G, random.Shuffle);
           verificarConquistas({ G, ctx });
         },

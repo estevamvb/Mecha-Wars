@@ -17,7 +17,7 @@ function todasAsCartas(G: Estado): string[] {
     ...Object.values(G.jogadores).flatMap((j) => [
       ...j.recursos, ...j.fogo, ...j.missoes, ...j.territorios.map((t) => t.carta)]),
     ...G.independentes,
-    ...(G.missao ? [G.missao.carta, ...G.missao.acervo.map((c) => c.carta)] : []),
+    G.missao,
     G.combate?.missao ?? null,
     G.combate?.disparo?.carta ?? null,
     G.promocao?.carta ?? null,

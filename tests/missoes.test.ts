@@ -8,7 +8,7 @@ import { fogo, mecha, partida, piloto, unidade } from './apoio';
 const NADA = { mechas: [], pilotos: [], fogo: [] };
 const missao = (nome: string) => criarMissoes().find((m) => m.nome === nome)!;
 
-/** Partida de 3 com a Missão dada ativa e o Acervo formado pelo topo dos decks. */
+/** Partida de 3 com a Missão dada ativa e defensores conhecidos no topo dos decks. */
 function campanha(nome: string, base: Unidade[], mao: Fogo[], defesa = 1) {
   const p = partida(3, 'missao', (G) => {
     G.pilhas.missao.deck = [missao(nome), missao('Invasão I')];
@@ -36,18 +36,15 @@ describe('cartas', () => {
   });
 });
 
-describe('Acervo', () => {
-  it('revela 1 carta por turno, esconde as outras e troca a Missão que ninguém tentou', () => {
+describe('Missão ativa', () => {
+  it('não reserva cartas e fica na mesa enquanto ninguém investe', () => {
     const p = campanha('Infiltração I', [], []);
-    expect(p.G.missao!.acervo).toHaveLength(6);
-    for (let turno = 1; turno <= 6; turno++) {
-      expect(p.G.missao!.acervo.filter((c) => c.revelada)).toHaveLength(turno);
-      expect(p.visaoDe('1').missao!.acervo.filter((c) => c.carta)).toHaveLength(turno);
-      passarTurno(p);
-    }
-    expect(p.G.missao!.carta.nome).toBe('Invasão I');
-    expect(p.G.missao!.acervo.every((c) => !c.revelada)).toBe(true);
-    expect(p.G.pilhas.missao.descarte.map((m) => m.nome)).toEqual(['Infiltração I']);
+    expect(p.G.pilhas.mecha.deck[0]!.id).toBe('dm1');
+    expect(p.G.pilhas.piloto.deck[0]!.id).toBe('dp1');
+    for (let turno = 1; turno <= 12; turno++) passarTurno(p);
+    expect(p.G.missao!.nome).toBe('Infiltração I');
+    expect(p.visaoDe('1').missao!.nome).toBe('Infiltração I');
+    expect(p.G.pilhas.missao.descarte).toEqual([]);
   });
 });
 
@@ -71,19 +68,17 @@ describe('requisitos', () => {
 });
 
 describe('combate', () => {
-  it('forma os pares pela ordem do Acervo, sem nível de território, e quem está à esquerda defende', () => {
+  it('saca a defesa do topo dos decks e forma os pares na ordem, sem nível de território, e quem está à esquerda defende', () => {
     const p = campanha('Infiltração I', [unidade(mecha(5), piloto(9))], [fogo(1)]);
-    const doAcervo = (tipo: string) => p.G.missao!.acervo.filter((c) => c.carta!.tipo === tipo).map((c) => c.carta!.id);
-    const [mechas, pilotos] = [doAcervo('mecha'), doAcervo('piloto')];
     p.jogar('0', 'receberRecursos');
     p.jogar('0', 'investirEmMissao', ['u-m5']);
     const c = p.G.combate!;
-    expect(c.unidades.defesa.map((u) => [u.mecha!.id, u.piloto!.id])).toEqual(mechas.map((m, i) => [m, pilotos[i]]));
+    expect(c.unidades.defesa.map((u) => [u.mecha!.id, u.piloto!.id])).toEqual([['dm1', 'dp1'], ['dm2', 'dp2']]);
     expect(c.jogadores.defesa).toBe('1');
     expect(c.fogoDefesa).toHaveLength(2);
     expect(c.territorio).toBeNull();
   });
-  it('cumprida: dá estrelas, mas não Recursos; descarta o Acervo e prepara outra Missão', () => {
+  it('cumprida: dá estrelas, mas não Recursos; descarta a defesa e revela a próxima Missão', () => {
     const p = campanha('Infiltração II', [unidade(mecha(5), piloto(9))], [fogo(1)]);
     p.jogar('0', 'receberRecursos');
     p.jogar('0', 'investirEmMissao', ['u-m5']);
@@ -95,7 +90,7 @@ describe('combate', () => {
     expect(eu.base[0]!.destacada).toBe(true);
     expect(eu.base[0]!.piloto!.ranking).toHaveLength(1);
     expect(p.G.pilhas.mecha.descarte.map((m) => m.id).sort()).toEqual(['dm1', 'dm2', 'dm3']);
-    expect(p.G.missao!.carta.nome).toBe('Invasão I');
+    expect(p.G.missao!.nome).toBe('Invasão I');
     expect(p.etapa).toBe('reagrupamento');
   });
   it('fracassada: a Missão é descartada e ninguém é promovido', () => {
@@ -106,6 +101,7 @@ describe('combate', () => {
     p.jogar('0', 'passarFogo');
     expect(p.G.jogadores['0']!.missoes).toEqual([]);
     expect(p.G.pilhas.missao.descarte.map((m) => m.nome)).toEqual(['Infiltração II']);
+    expect(p.G.missao!.nome).toBe('Invasão I');
     expect(p.G.pilhas.ranking.deck).toHaveLength(20);
   });
   it('Interceptação: o atacante gasta no máximo 1 carta por Mecha enviado', () => {

@@ -27,9 +27,6 @@ export function visaoDoJogador(
       ranking: { ...pilhas.ranking, deck: ocultar(pilhas.ranking.deck) },
       missao: { ...pilhas.missao, deck: ocultar(pilhas.missao.deck) },
     },
-    missao: G.missao && {
-      ...G.missao, acervo: G.missao.acervo.map((c) => (c.revelada ? c : { ...c, carta: null })),
-    },
     investimento: daVez ? G.investimento : null,
     reconhecimento: daVez ? G.reconhecimento : null,
   };

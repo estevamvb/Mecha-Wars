@@ -1,57 +1,11 @@
-import { comprar, descartarPiloto } from './pilhas';
-import type { Embaralhar, Estado, Fogo, Mecha, Missao, Piloto, Unidade } from './tipos';
-import { unidadeDeMecha } from './unidades';
+import { comprar } from './pilhas';
+import type { Embaralhar, Estado, Missao, Unidade } from './tipos';
 
-/** Revela a próxima Missão e separa o Acervo dela, embaralhado e com a face para baixo. */
+/** Revela a próxima Missão do Acervo. Ela fica na mesa até algum jogador investir nela. */
 export function novaMissao(G: Estado, embaralhar: Embaralhar): void {
-  const carta = comprar(G.pilhas.missao, 1, embaralhar)[0];
-  if (!carta) {
-    G.missao = null;
-    return;
-  }
-  const cartas = [
-    ...comprar(G.pilhas.mecha, carta.unidades, embaralhar),
-    ...comprar(G.pilhas.piloto, carta.unidades, embaralhar),
-    ...comprar(G.pilhas.fogo, carta.fogo, embaralhar),
-  ];
-  G.missao = { carta, acervo: embaralhar(cartas).map((c) => ({ carta: c, revelada: false })) };
-  G.registro.push(`Nova Missão: ${carta.nome}.`);
-}
-
-/** Passo Missão da Preparação: revela 1 carta ou, se todas já estiverem abertas, troca a Missão. */
-export function avancarMissao(G: Estado, embaralhar: Embaralhar): void {
-  const oculta = G.missao?.acervo.find((c) => !c.revelada);
-  if (oculta) {
-    oculta.revelada = true;
-    return;
-  }
-  if (G.missao) {
-    G.registro.push(`Ninguém tentou a Missão ${G.missao.carta.nome}; ela foi descartada.`);
-    G.pilhas.missao.descarte.push(G.missao.carta);
-    const { unidades, fogo } = formarDefensores(G);
-    for (const u of unidades) {
-      G.pilhas.mecha.descarte.push(u.mecha!);
-      if (u.piloto) descartarPiloto(G.pilhas, u.piloto);
-    }
-    G.pilhas.fogo.descarte.push(...fogo);
-  }
-  novaMissao(G, embaralhar);
-}
-
-/**
- * Forma os pares do Acervo como no ataque a um território independente: o primeiro Mecha com o
- * primeiro Piloto, e assim por diante.
- */
-export function formarDefensores(G: Estado): { unidades: Unidade[]; fogo: Fogo[] } {
-  const cartas = G.missao!.acervo.map((c) => c.carta!);
-  const mechas = cartas.filter((c): c is Mecha => c.tipo === 'mecha');
-  const pilotos = cartas.filter((c): c is Piloto => c.tipo === 'piloto');
-  // Só sobram Pilotos se o deck de Mechas tiver se esgotado.
-  for (const p of pilotos.slice(mechas.length)) descartarPiloto(G.pilhas, p);
-  return {
-    unidades: mechas.map((mecha, i) => ({ ...unidadeDeMecha(mecha), piloto: pilotos[i] ?? null, destacada: true })),
-    fogo: cartas.filter((c): c is Fogo => c.tipo === 'fogo'),
-  };
+  // As fracassadas voltam quando o deck acaba; as cumpridas ficam com quem venceu.
+  G.missao = comprar(G.pilhas.missao, 1, embaralhar)[0] ?? null;
+  if (G.missao) G.registro.push(`Nova Missão: ${G.missao.nome}.`);
 }
 
 export const atendeRequisito = (m: Missao, u: Unidade): boolean =>
