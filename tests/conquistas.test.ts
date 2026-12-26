@@ -12,7 +12,7 @@ import { fogo, mecha, partida, piloto, unidade } from './apoio';
 const CORES: Cor[] = ['vermelho', 'amarelo', 'azul', 'verde'];
 const carta = (numero: number): Conquista => ({ id: `conquista-${numero}`, imagem: '', numero, texto: '' });
 const jogador = (dados: Partial<Jogador> = {}): Jogador => ({
-  id: '0', base: [], recursos: [], fogo: [], territorios: [], missoes: [], conquistas: [], secreta: null, ...dados });
+  id: '0', base: [], recursos: [], fogo: [], territorios: [], missoes: [], vitoriasDeCombate: 0, conquistas: [], secreta: null, ...dados });
 const feito = (dados: Partial<Feito> = {}): Feito => ({
   jogador: '0', venceu: false, tomouDeRival: false, mechasPresentes: [], pilotosPresentes: [],
   mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0, especialistasNoAtaque: 0, ...dados });

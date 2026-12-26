@@ -27,6 +27,8 @@ export function visaoDoJogador(
       ranking: { ...pilhas.ranking, deck: ocultar(pilhas.ranking.deck) },
       missao: { ...pilhas.missao, deck: ocultar(pilhas.missao.deck) },
     },
+    promocao: G.promocao && G.promocao.jogador !== jogadorId
+      ? { ...G.promocao, cartas: ocultar(G.promocao.cartas) } : G.promocao,
     investimento: daVez ? G.investimento : null,
     reconhecimento: daVez ? G.reconhecimento : null,
   };

@@ -1,4 +1,5 @@
-import { especiais, fogoDoLado, ladoQueAge, outroLado, podeUsar, recuperaveis } from '../src/regras/combate';
+import { alvosDoRevide, especiais, fogoDoLado, ladoQueAge, outroLado, podeUsar, recuperaveis } from '../src/regras/combate';
+import { IMPERIO } from '../src/regras/config';
 import { atendeRequisito } from '../src/regras/missoes';
 import { tamanhoMao } from '../src/jogo/MechaWars';
 import { ehUnidadeDeCombate, forcaUnidade, podeReceber, prontas, soma } from '../src/regras/unidades';
@@ -49,7 +50,7 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
       if (ataque.length > 0) {
         const alvos = [
           ...G.independentes.map((t) => ({ territorioId: t.id, dono: null, custo: t.nivel + t.estrelas * 11 })),
-          ...Object.values(G.jogadores).filter((j) => j.id !== ator).flatMap((j) =>
+          ...Object.values(G.jogadores).filter((j) => (G.imperio ? j.id === IMPERIO : j.id !== ator)).flatMap((j) =>
             j.territorios.filter((t) => t.protecao === 0).map((t) => ({
               territorioId: t.carta.id, dono: j.id, custo: t.carta.nivel + forca(prontas(j)),
             }))),
@@ -89,13 +90,13 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
         caixa -= escolha.carta!.nivel;
       }
       // Às vezes compra só a Melhoria exposta.
-      const melhoria = G.mercado.melhoria[0];
+      const melhoria = G.mercado.melhoria.find((m) => m !== null);
       const comMecha = eu.base.filter((u) => u.mecha);
       const cofre = eu.recursos.reduce((t, r) => t + r.valor, 0);
       if (melhoria && comMecha.length > 0 && cofre >= melhoria.custo && rnd() < 0.3) {
         const alvo = comMecha[Math.floor(rnd() * comMecha.length)]!;
         return jogar('comprarNoMercado', { mechas: [], pilotos: [], fogo: [] }, eu.recursos.map((r) => r.id),
-          { id: melhoria.id, unidadeId: alvo.id });
+          [{ id: melhoria.id, unidadeId: alvo.id }]);
       }
       // Junta Recursos até a compra valer a pena.
       if (custo >= 12 || eu.recursos.length >= 6) {
@@ -112,10 +113,17 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
     case 'ataque':
       if (rnd() < 0.05) return jogar('recuar');
       return jogar('atacar', prontas(eu).slice(0, eu.fogo.length).map((u) => u.id));
+    case 'revide': {
+      const { atacante, carta } = G.revide!;
+      const tiro = carta ?? eu.fogo[0]!;
+      const alvo = alvosDoRevide(G, atacante, tiro)[0];
+      return alvo && rnd() < 0.8 ? jogar('jogarRevide', tiro.id, alvo.id) : jogar('jogarRevide', null, null);
+    }
     case 'defesa':
       return jogar('defender', rnd() < 0.2 ? [] : prontas(eu).map((u) => u.id));
     case 'combate': {
       const c = G.combate!;
+      if (c.recuperacao) return rnd() < 0.7 ? jogar('recuperarFogo', recuperaveis(G, c)[0]!.id) : jogar('passarFogo');
       if (c.disparo) {
         const meuLado = ladoQueAge(c);
         if (c.disparo.alvoId === null) {
@@ -129,8 +137,6 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
         return jogar('usarHabilidade', especial.efeito, especial.unidadeId, especial.alvos[0],
           fogoDoLado(G, c, c.vez).slice(0, especial.custo).map((f) => f.id));
       }
-      const volta = recuperaveis(G, c, c.vez)[0];
-      if (volta && rnd() < 0.5) return jogar('recuperarFogo', volta.id);
       const inimigos = c.unidades[outroLado(c.vez)];
       const carta = fogoDoLado(G, c, c.vez).find((f) => podeUsar(c, f) && inimigos.some((u) => podeReceber(u, f)));
       const alvos = inimigos.filter((u) => carta && podeReceber(u, carta));
@@ -138,7 +144,7 @@ export function jogarUmaVez(p: Partida, rnd: Sorteio): boolean {
       return carta && alvo && rnd() > 0.1 ? jogar('jogarFogo', carta.id, alvo.id) : jogar('passarFogo');
     }
     case 'promocao':
-      return jogar('promoverPiloto', G.promocao!.unidadeIds.at(-1));
+      return jogar('promoverPiloto', G.promocao!.unidadeIds.at(-1), G.promocao!.cartas[0]!.id);
     case 'reagrupamento': {
       const excesso = tamanhoMao(eu) - 10;
       if (excesso > 0) return jogar('descartar', [...eu.recursos, ...eu.fogo].slice(0, excesso).map((x) => x.id));

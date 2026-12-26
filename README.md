@@ -1,9 +1,10 @@
 # Mecha Wars: protótipo web
 
 Versão web do jogo de cartas Mecha Wars, feita com TypeScript, Vite, React e boardgame.io.
-Funciona como página estática: 2 a 4 jogadores usam o mesmo aparelho, e a partida fica salva no navegador.
+Funciona como página estática: 1 a 4 jogadores usam o mesmo aparelho, uns contra os outros ou contra o Império,
+e a partida fica salva no navegador.
 
-Usa as cartas e as artes do Protótipo 1.0. Alguns pontos de regra ainda são provisórios: veja `docs/DECISOES.md`.
+Usa as cartas e as artes do Protótipo 1.0. Segue o manual 2.0; os pontos ainda provisórios estão em `docs/DECISOES.md`.
 
 ## Como rodar
 
@@ -33,7 +34,7 @@ npm run build    # gera a versão final em dist/
 | `src/jogo` | Fases, turnos e jogadas do boardgame.io, e o que cada jogador pode ver. |
 | `src/ui` | Telas em React. |
 | `tests` | Testes das regras, do turno e partidas completas entre robôs. |
-| `docs/DECISOES.md` | Como o protótipo resolve os pontos em aberto do manual. |
+| `docs/DECISOES.md` | Como o protótipo resolve os pontos em aberto do manual, e o que já foi confirmado. |
 
 ## Etapas
 
@@ -42,5 +43,5 @@ npm run build    # gera a versão final em dist/
 3. **Conquistas (pronto):** comuns e secretas, verificadas automaticamente.
 4. **Melhorias (pronto):** compra e os 8 efeitos.
 5. **Ranking e Missões (pronto):** promoção de Pilotos, as 10 habilidades e as 10 Missões.
-6. **O Império:** modos solo e cooperativo.
+6. **O Império (pronto):** modos solo e cooperativo, e as decisões de regra do manual 2.0.
 7. **Partidas online:** exigem servidor ou conexão direta entre navegadores.

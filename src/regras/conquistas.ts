@@ -1,3 +1,4 @@
+import { contraFaccao } from './combate';
 import type { Combate, Conquista, Cor, Estado, Jogador, JogadorId } from './tipos';
 import { mesmaArma } from './unidades';
 
@@ -66,10 +67,10 @@ export function feitosDoCombate(c: Combate, conquistado: boolean): Feito[] {
     ...comuns, ...c.feitos.ataque,
     jogador: c.jogadores.ataque,
     venceu: conquistado,
-    tomouDeRival: conquistado && c.fogoDefesa === null,
+    tomouDeRival: conquistado && contraFaccao(c),
     especialistasNoAtaque: c.especialistasNoAtaque,
   };
-  if (c.fogoDefesa) return [ataque];
+  if (!contraFaccao(c)) return [ataque];
   return [ataque, {
     ...comuns, ...c.feitos.defesa,
     jogador: c.jogadores.defesa,

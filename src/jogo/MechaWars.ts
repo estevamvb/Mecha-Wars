@@ -6,12 +6,15 @@ import { criarMelhorias } from '../dados/melhorias';
 import { criarMissoes } from '../dados/missoes';
 import { criarRanking } from '../dados/ranking';
 import {
-  cartasPermitidas, conquistar, devolverAtacantes, disparar, encerrarCombate, fogoDoLado, iniciarCombate, ladoQueAge, mirar, outroLado,
-  passar, prepararPromocao, promover, recuperar, recuperaveis, responder, sacarDefensores, terminou, territorioDoAlvo,
+  alvosDoRevide, cartasPermitidas, conquistar, devolverAtacantes, disparar, encerrarCombate, fogoDoLado, iniciarCombate, ladoQueAge, mirar, outroLado,
+  passar, prepararPromocao, promover, recuperar, responder, revidar, sacarDefensores, terminou, territorioDoAlvo,
   usarEspecial, type EfeitoEspecial,
 } from '../regras/combate';
 import { entregarConquistas, feitosDoCombate, type Feito } from '../regras/conquistas';
-import { REGRAS } from '../regras/config';
+import { IMPERIO, REGRAS } from '../regras/config';
+import {
+  agirSozinho, alvoAutomatico, alvoDoImperio, deveAtacar, maioresUnidades, prepararImperio, reforcarImperio, repararImperio,
+} from '../regras/imperio';
 import { novaMissao, podeInvestir } from '../regras/missoes';
 import { comprar, garantir, reporMercado } from '../regras/pilhas';
 import type {
@@ -24,11 +27,14 @@ import { visaoDoJogador } from './visao';
 /**
  * Tradução das regras (src/regras) para fases, turnos e jogadas do boardgame.io.
  *
- * Etapas do turno: preparacao > acao > [investimento | ataque > defesa > combate > promocao] > reagrupamento
+ * Etapas do turno: preparacao > acao > [investimento | ataque > (revide | defesa > combate > promocao)] > reagrupamento
  * Uma Missão vai direto da ação para o combate.
+ *
+ * O Império joga no fim do turno de cada jogador, dentro da jogada `encerrarTurno`. Se ele atacar,
+ * o dono do território passa por defesa > combate > promocao antes de o turno acabar.
  */
 export type Etapa =
-  | 'preparacao' | 'acao' | 'investimento' | 'ataque' | 'defesa' | 'combate' | 'promocao' | 'reagrupamento';
+  | 'preparacao' | 'acao' | 'investimento' | 'ataque' | 'revide' | 'defesa' | 'combate' | 'promocao' | 'reagrupamento';
 
 type Contexto = Parameters<MoveFn<Estado>>[0];
 
@@ -44,7 +50,8 @@ export interface CompraMelhoria {
   unidadeId: string;
 }
 
-export const nomeJogador = (id: JogadorId): string => `Facção ${Number(id) + 1}`;
+export const nomeJogador = (id: JogadorId): string =>
+  id === IMPERIO ? 'O Império' : `Facção ${Number(id) + 1}`;
 
 // ---------- Utilidades ----------
 
@@ -96,25 +103,44 @@ function retirarDaBase(jogador: Jogador, unidades: Unidade[]): void {
 
 /** Verifica as Conquistas de todos, a partir do jogador da vez, e registra as cumpridas. */
 function verificarConquistas({ G, ctx }: Pick<Contexto, 'G' | 'ctx'>, feitos: Feito[] = []): void {
-  const ordem = ctx.playOrder.map((_, i) => ctx.playOrder[(ctx.playOrderPos + i) % ctx.numPlayers]!);
+  const ordem: JogadorId[] = ctx.playOrder.map((_, i) => ctx.playOrder[(ctx.playOrderPos + i) % ctx.numPlayers]!);
+  // O Império confere as dele no próprio turno e ao fim dos combates de que participa.
+  if (G.imperio?.emTurno || feitos.some((f) => f.jogador === IMPERIO)) ordem.push(IMPERIO);
   for (const entrega of entregarConquistas(G, ordem, feitos)) {
     G.novasConquistas.push(entrega);
     G.registro.push(`${nomeJogador(entrega.jogador)} cumpriu a Conquista: ${entrega.conquista.texto}.`);
   }
 }
 
+const numFaccoes = ({ G, ctx }: Pick<Contexto, 'G' | 'ctx'>): number => ctx.numPlayers + (G.imperio ? 1 : 0);
+
+/** Quem está à esquerda controla a defesa de territórios independentes e Missões. No solo, o jogo. */
+const defesaNeutra = ({ ctx }: Contexto) => ({
+  defensor: ctx.playOrder[(ctx.playOrderPos + 1) % ctx.numPlayers]!,
+  automatico: { defesa: ctx.numPlayers === 1 },
+});
+
+/** Depois da ação: Reagrupamento do jogador, ou fim do turno do Império. */
+function concluirAcao(c: Contexto): void {
+  if (c.G.imperio?.emTurno) encerrarTurnoDoImperio(c);
+  else irPara(c, 'reagrupamento');
+}
+
 /** Passa a vez no combate, ou o encerra e segue para o Reagrupamento. */
 function continuarCombate(c: Contexto): void {
-  const { G, ctx, random } = c;
+  const { G, random } = c;
   const combate = G.combate!;
   while (!terminou(G, combate)) {
-    if (combate.disparo) {
+    if (combate.automatico[ladoQueAge(combate)]) {
+      agirSozinho(G, combate, random.Shuffle);
+      continue;
+    }
+    if (combate.disparo || combate.recuperacao) {
       passarVezPara(c, combate.jogadores[ladoQueAge(combate)], 'combate');
       return;
     }
     // Quem não tem cartas, alvos ou direito a mais cartas passa automaticamente.
-    const semCartas = fogoDoLado(G, combate, combate.vez).length === 0 &&
-      recuperaveis(G, combate, combate.vez).length === 0;
+    const semCartas = fogoDoLado(G, combate, combate.vez).length === 0;
     const semJogada = semCartas || cartasPermitidas(combate, combate.vez) === 0 ||
       combate.unidades[outroLado(combate.vez)].length === 0;
     if (!semJogada) {
@@ -123,19 +149,71 @@ function continuarCombate(c: Contexto): void {
     }
     passar(combate);
   }
-  const resultado = encerrarCombate(G, combate, ctx.numPlayers);
+  const resultado = encerrarCombate(G, combate, numFaccoes(c));
   prepararPromocao(G, combate, resultado, random.Shuffle);
   verificarConquistas(c, feitosDoCombate(combate, resultado.conquistado));
   G.alvo = null;
   if (combate.missao) novaMissao(G, random.Shuffle);
-  if (G.promocao && G.promocao.unidadeIds.length > 1) {
-    passarVezPara(c, G.promocao.jogador, 'promocao');
+  if (G.promocao) passarVezPara(c, G.promocao.jogador, 'promocao');
+  else concluirAcao(c);
+}
+
+/** O dono abre mão do território, ou o Império não tem quem o defenda. */
+function entregarTerritorio(c: Contexto, atacante: JogadorId, atacantes: Unidade[]): void {
+  const { G } = c;
+  const alvo = G.alvo!;
+  const { nome } = territorioDoAlvo(G, alvo)!;
+  conquistar(G, alvo, atacante);
+  devolverAtacantes(G, atacante, atacantes, true, numFaccoes(c));
+  G.alvo = null;
+  G.ultimoCombate = {
+    local: nome, missao: false, atacante, defensor: alvo.dono!, independente: false,
+    forcaAtaque: 0, forcaDefesa: 0, conquistado: true, semDefesa: true,
+  };
+  G.registro.push(`${nomeJogador(atacante)} tomou ${nome} sem combate.`);
+  // Tomar o território conta, mas não houve combate a vencer.
+  verificarConquistas(c, [{
+    jogador: atacante, venceu: false, tomouDeRival: true, mechasPresentes: [], pilotosPresentes: [],
+    mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0,
+    especialistasNoAtaque: atacantes.filter((u) => bonusEspecialidade(u) > 0).length,
+  }]);
+  concluirAcao(c);
+}
+
+// ---------- Turno do Império ----------
+
+function jogarTurnoDoImperio(c: Contexto): void {
+  const { G, random } = c;
+  const imperio = G.jogadores[IMPERIO]!;
+  G.imperio = { emTurno: true, relatorio: [] };
+  G.registro.push('Turno do Império.');
+  prepararImperio(G);
+  reporMercado(G, random.Shuffle);
+
+  const alvo = deveAtacar(G) ? alvoDoImperio(G, random.Shuffle) : null;
+  if (!alvo) {
+    reforcarImperio(G, random.Shuffle);
+    encerrarTurnoDoImperio(c);
     return;
   }
-  // Com um só Piloto, não há o que escolher.
-  if (G.promocao) promover(G, G.promocao.unidadeIds[0]!);
+  const atacantes = maioresUnidades(G, REGRAS.atacantesDoImperio);
+  retirarDaBase(imperio, atacantes);
+  for (const u of atacantes) u.destacada = true;
+  G.alvo = alvo;
+  G.atacantes = atacantes;
+  G.registro.push(`O Império atacou ${territorioDoAlvo(G, alvo)!.nome}, da ${nomeJogador(alvo.dono!)}.`);
+  passarVezPara(c, alvo.dono!, 'defesa');
+}
+
+function encerrarTurnoDoImperio(c: Contexto): void {
+  const { G, events } = c;
+  repararImperio(G);
   verificarConquistas(c);
-  irPara(c, 'reagrupamento');
+  for (const t of G.jogadores[IMPERIO]!.territorios) t.protecao = Math.max(0, t.protecao - 1);
+  G.imperio = { emTurno: false, relatorio: G.registro.slice(G.registro.lastIndexOf('Turno do Império.') + 1) };
+  const fim = verificarVitoria(G);
+  if (fim) events.endGame(fim);
+  else events.endTurn();
 }
 
 // ---------- Jogadas ----------
@@ -197,17 +275,17 @@ const escolherInvestimento = jogada((c, cartaId: string) => {
   irPara(c, 'reagrupamento');
 });
 
-const comprarNoMercado = jogada((c, selecao: Selecao, pagamentoIds: string[], extra?: CompraMelhoria) => {
+const comprarNoMercado = jogada((c, selecao: Selecao, pagamentoIds: string[], extras: CompraMelhoria[] = []) => {
   const { G, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   const pedido = lerSelecao(G, selecao);
   if (!pedido || !listaDeIds(pagamentoIds)) return INVALID_MOVE;
-  const melhoria = extra ? G.mercado.melhoria.find((m) => m?.id === extra.id) : null;
+  if (!Array.isArray(extras) || !listaDeIds(extras.map((e) => e?.id))) return INVALID_MOVE;
+  const melhorias = localizar(G.mercado.melhoria, extras.map((e) => e.id));
   // A Melhoria pode ir para um Mecha da Base ou para um comprado agora.
-  const mechaDoAlvo = extra && [...jogador.base, ...pedido.mechas.map(unidadeDeMecha)]
-    .some((u) => u.id === extra.unidadeId && u.mecha);
-  if (extra && (!melhoria || !mechaDoAlvo)) return INVALID_MOVE;
-  const custo = pedido.custo + (melhoria?.custo ?? 0);
+  const comMecha = [...jogador.base, ...pedido.mechas.map(unidadeDeMecha)].filter((u) => u.mecha).map((u) => u.id);
+  if (!melhorias || !extras.every((e) => comMecha.includes(e.unidadeId))) return INVALID_MOVE;
+  const custo = melhorias.reduce((t, m) => t + m.custo, pedido.custo);
   if (custo === 0) return INVALID_MOVE;
   const pagamento = localizar(jogador.recursos, pagamentoIds);
   if (!pagamento) return INVALID_MOVE;
@@ -216,10 +294,10 @@ const comprarNoMercado = jogada((c, selecao: Selecao, pagamentoIds: string[], ex
   jogador.recursos = semEstas(jogador.recursos, pagamentoIds);
   G.pilhas.recurso.descarte.push(...pagamento);
   retirarDoMercado(G, jogador, pedido);
-  if (extra && melhoria) {
-    const unidade = jogador.base.find((u) => u.id === extra.unidadeId)!;
+  for (const [i, melhoria] of melhorias.entries()) {
+    const unidade = jogador.base.find((u) => u.id === extras[i]!.unidadeId)!;
     unidade.melhorias.push(melhoria);
-    G.mercado.melhoria = [null];
+    G.mercado.melhoria = G.mercado.melhoria.map((m) => (m?.id === melhoria.id ? null : m));
     G.registro.push(`${nomeJogador(playerID)} instalou ${melhoria.nome} em ${unidade.mecha!.nome}.`);
   }
   G.registro.push(`${nomeJogador(playerID)} gastou ${custo} no Mercado.`);
@@ -232,6 +310,8 @@ const reconhecer = jogada((c, alvo: Alvo) => {
   const { G, random, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   if (!alvo || alvo.dono === playerID) return INVALID_MOVE;
+  // Contra o Império, os jogadores são aliados.
+  if (G.imperio && alvo.dono !== null && alvo.dono !== IMPERIO) return INVALID_MOVE;
   const territorio = territorioDoAlvo(G, alvo);
   if (!territorio || prontas(jogador).length === 0 || jogador.fogo.length === 0) return INVALID_MOVE;
   if (alvo.dono !== null) {
@@ -245,15 +325,41 @@ const reconhecer = jogada((c, alvo: Alvo) => {
   irPara(c, 'ataque');
 });
 
+/** Desiste do ataque e perde a ação. O defensor ainda pode jogar 1 Poder de Fogo de graça. */
 const recuar = jogada((c) => {
-  c.G.alvo = null;
-  c.G.reconhecimento = null;
-  c.G.registro.push(`${nomeJogador(c.playerID)} recuou após o reconhecimento.`);
+  const { G, random, playerID } = c;
+  const { dono } = G.alvo!;
+  G.alvo = null;
+  G.reconhecimento = null;
+  G.registro.push(`${nomeJogador(playerID)} recuou após o reconhecimento.`);
+
+  // Territórios independentes e o Império não têm mão: a carta sai do topo do deck.
+  const semMao = dono === null || dono === IMPERIO;
+  const neutra = defesaNeutra(c);
+  const jogador = dono ?? neutra.defensor;
+  const carta = semMao ? comprar(G.pilhas.fogo, 1, random.Shuffle)[0] ?? null : null;
+  const temCarta = semMao ? carta !== null : G.jogadores[jogador]!.fogo.length > 0;
+  if (!temCarta) {
+    irPara(c, 'reagrupamento');
+    return;
+  }
+  G.revide = { jogador, atacante: playerID, carta };
+  if (dono === IMPERIO || (dono === null && neutra.automatico.defesa)) {
+    const alvo = alvoAutomatico(alvosDoRevide(G, playerID, carta), carta!, random.Shuffle);
+    revidar(G, alvo ? carta!.id : null, alvo?.id ?? null);
+    irPara(c, 'reagrupamento');
+    return;
+  }
+  passarVezPara(c, jogador, 'revide');
+});
+
+const jogarRevide = jogada((c, cartaId: string | null, alvoId: string | null) => {
+  if (c.G.revide?.jogador !== c.playerID || !revidar(c.G, cartaId, alvoId)) return INVALID_MOVE;
   irPara(c, 'reagrupamento');
 });
 
 const atacar = jogada((c, unidadeIds: string[]) => {
-  const { G, ctx, random, playerID } = c;
+  const { G, random, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   if (!listaDeIds(unidadeIds) || unidadeIds.length === 0) return INVALID_MOVE;
   // Limite do manual: Mechas no ataque <= cartas de Poder de Fogo na mão.
@@ -270,11 +376,25 @@ const atacar = jogada((c, unidadeIds: string[]) => {
   if (alvo.dono === null) {
     // Por estrela: 1 Mecha, 1 Piloto e 1 Poder de Fogo.
     const { unidades, fogo } = sacarDefensores(G, territorio.estrelas, territorio.estrelas, random.Shuffle);
-    // Quem está à esquerda do atacante controla a defesa do território.
-    const esquerda = ctx.playOrder[(ctx.playOrderPos + 1) % ctx.numPlayers]!;
     iniciarCombate(G, {
-      alvo, territorio, atacante: playerID, defensor: esquerda,
-      atacantes, defensores: unidades, fogoDefesa: fogo,
+      alvo, territorio, atacante: playerID, ...defesaNeutra(c),
+      atacantes, defensores: unidades, fogoNaMesa: { defesa: fogo },
+    }, random.Shuffle);
+    continuarCombate(c);
+    return;
+  }
+  if (alvo.dono === IMPERIO) {
+    const defensores = maioresUnidades(G, REGRAS.defensoresDoImperio);
+    if (defensores.length === 0) {
+      entregarTerritorio(c, playerID, atacantes);
+      return;
+    }
+    retirarDaBase(G.jogadores[IMPERIO]!, defensores);
+    iniciarCombate(G, {
+      alvo, territorio, atacante: playerID, defensor: IMPERIO, atacantes, defensores,
+      // Igual ao ataque dele: 1 carta do deck por Mecha atacante.
+      fogoNaMesa: { defesa: comprar(G.pilhas.fogo, atacantes.length, random.Shuffle) },
+      automatico: { defesa: true },
     }, random.Shuffle);
     continuarCombate(c);
     return;
@@ -285,7 +405,7 @@ const atacar = jogada((c, unidadeIds: string[]) => {
 
 /** Ação Investir em uma Missão: envia as unidades e saca a defesa do topo dos decks. */
 const investirEmMissao = jogada((c, unidadeIds: string[]) => {
-  const { G, ctx, random, playerID } = c;
+  const { G, random, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   if (!G.missao || !listaDeIds(unidadeIds)) return INVALID_MOVE;
   const atacantes = localizar(prontas(jogador), unidadeIds);
@@ -299,8 +419,8 @@ const investirEmMissao = jogada((c, unidadeIds: string[]) => {
   for (const u of atacantes) u.destacada = true;
   G.registro.push(`${nomeJogador(playerID)} investiu na Missão ${missao.nome}.`);
   iniciarCombate(G, {
-    missao, atacante: playerID, defensor: ctx.playOrder[(ctx.playOrderPos + 1) % ctx.numPlayers]!,
-    atacantes, defensores: unidades, fogoDefesa: fogo,
+    missao, atacante: playerID, ...defesaNeutra(c),
+    atacantes, defensores: unidades, fogoNaMesa: { defesa: fogo },
   }, random.Shuffle);
   continuarCombate(c);
 });
@@ -314,32 +434,21 @@ const defender = jogada((c, unidadeIds: string[]) => {
 
   const alvo = G.alvo!;
   const territorio = territorioDoAlvo(G, alvo)!;
-  const atacante = ctx.currentPlayer;
+  const doImperio = G.imperio?.emTurno === true;
+  const atacante = doImperio ? IMPERIO : ctx.currentPlayer;
   const atacantes = G.atacantes;
   G.atacantes = [];
 
   if (defensores.length === 0) {
-    conquistar(G, alvo, atacante);
-    devolverAtacantes(G, atacante, atacantes, true, ctx.numPlayers);
-    G.alvo = null;
-    G.ultimoCombate = {
-      local: territorio.nome, missao: false, atacante, defensor: playerID, independente: false,
-      forcaAtaque: 0, forcaDefesa: 0, conquistado: true, semDefesa: true,
-    };
-    G.registro.push(`${nomeJogador(playerID)} entregou ${territorio.nome} sem combate.`);
-    // Tomar o território conta, mas não houve combate a vencer.
-    verificarConquistas(c, [{
-      jogador: atacante, venceu: false, tomouDeRival: true, mechasPresentes: [], pilotosPresentes: [],
-      mechasDestruidos: [], pilotosEliminados: [], fogoUsado: 0,
-      especialistasNoAtaque: atacantes.filter((u) => bonusEspecialidade(u) > 0).length,
-    }]);
-    irPara(c, 'reagrupamento');
+    entregarTerritorio(c, atacante, atacantes);
     return;
   }
   retirarDaBase(jogador, defensores);
   for (const u of defensores) u.destacada = true;
   iniciarCombate(G, {
-    alvo, territorio, atacante, defensor: playerID, atacantes, defensores, fogoDefesa: null,
+    alvo, territorio, atacante, defensor: playerID, atacantes, defensores,
+    fogoNaMesa: doImperio ? { ataque: comprar(G.pilhas.fogo, atacantes.length, random.Shuffle) } : {},
+    automatico: { ataque: doImperio },
   }, random.Shuffle);
   continuarCombate(c);
 });
@@ -385,10 +494,10 @@ const interceptar = jogada((c, cartaId: string | null) => {
   continuarCombate(c);
 });
 
-const promoverPiloto = jogada((c, unidadeId: string) => {
-  if (c.G.promocao?.jogador !== c.playerID || !promover(c.G, unidadeId)) return INVALID_MOVE;
+const promoverPiloto = jogada((c, unidadeId: string, cartaId: string) => {
+  if (c.G.promocao?.jogador !== c.playerID || !promover(c.G, unidadeId, cartaId)) return INVALID_MOVE;
   verificarConquistas(c);
-  irPara(c, 'reagrupamento');
+  concluirAcao(c);
 });
 
 /** Remove cartas de Dano pagando com Recursos de valor total igual ou maior. */
@@ -418,12 +527,14 @@ const descartar = jogada(({ G, playerID }, ids: string[]) => {
   jogador.fogo = semEstas(jogador.fogo, ids);
 });
 
-const encerrarTurno = jogada(({ G, events, playerID }) => {
+const encerrarTurno = jogada((c) => {
+  const { G, events, playerID } = c;
   const jogador = G.jogadores[playerID]!;
   if (tamanhoMao(jogador) > REGRAS.limiteMao) return INVALID_MOVE;
   for (const t of jogador.territorios) t.protecao = Math.max(0, t.protecao - 1);
   const fim = verificarVitoria(G);
   if (fim) events.endGame(fim);
+  else if (G.imperio) jogarTurnoDoImperio(c);
   else events.endTurn();
 });
 
@@ -431,9 +542,14 @@ export const tamanhoMao = (j: Jogador): number => j.recursos.length + j.fogo.len
 
 // ---------- Jogo ----------
 
-export const MechaWars: Game<Estado> = {
+const jogadorNovo = (id: JogadorId): Jogador => ({
+  id, base: [], recursos: [], fogo: [], territorios: [], missoes: [], vitoriasDeCombate: 0, conquistas: [], secreta: null,
+});
+
+/** Competitivo (2 a 4) ou contra o Império (1 a 4). */
+export const criarJogo = (comImperio: boolean): Game<Estado> => ({
   name: 'mecha-wars',
-  minPlayers: 2,
+  minPlayers: comImperio ? 1 : 2,
   maxPlayers: 4,
   disableUndo: true,
 
@@ -441,7 +557,7 @@ export const MechaWars: Game<Estado> = {
     const vagas = () => Array<null>(REGRAS.vagasMercado).fill(null);
     const G: Estado = {
       jogadores: Object.fromEntries(
-        ctx.playOrder.map((id) => [id, { id, base: [], recursos: [], fogo: [], territorios: [], missoes: [], conquistas: [], secreta: null }]),
+        [...ctx.playOrder, ...(comImperio ? [IMPERIO] : [])].map((id) => [id, jogadorNovo(id)]),
       ),
       pilhas: {
         mecha: { deck: random.Shuffle(criarMechas()), descarte: [] },
@@ -452,10 +568,13 @@ export const MechaWars: Game<Estado> = {
         ranking: { deck: random.Shuffle(criarRanking()), descarte: [] },
         missao: { deck: random.Shuffle(criarMissoes()), descarte: [] },
       },
-      mercado: { mecha: vagas(), piloto: vagas(), fogo: vagas(), melhoria: [null] },
-      independentes: criarTerritorios(ctx.numPlayers, random.Shuffle),
+      mercado: { mecha: vagas(), piloto: vagas(), fogo: vagas(), melhoria: vagas() },
+      // O Império conta como uma Facção; o manual prevê no máximo 4 filas.
+      independentes: criarTerritorios(Math.min(4, ctx.numPlayers + (comImperio ? 1 : 0)), random.Shuffle),
       missao: null,
       promocao: null,
+      revide: null,
+      imperio: comImperio ? { emTurno: false, relatorio: [] } : null,
       conquistas: [],
       novasConquistas: [],
       selecaoFeita: Object.fromEntries(ctx.playOrder.map((id) => [id, false])),
@@ -497,9 +616,9 @@ export const MechaWars: Game<Estado> = {
       onBegin: ({ G, ctx, random }) => {
         novaMissao(G, random.Shuffle);
         const cores = [...new Set(G.independentes.map((t) => t.cor))];
-        const deck = random.Shuffle(criarConquistas(ctx.numPlayers, cores));
+        const deck = random.Shuffle(criarConquistas(numFaccoes({ G, ctx }), cores));
         for (const id of ctx.playOrder) G.jogadores[id]!.secreta = deck.pop() ?? null;
-        G.conquistas = deck.splice(0, ctx.numPlayers + 1);
+        G.conquistas = deck.splice(0, numFaccoes({ G, ctx }) + 1);
       },
       turn: {
         order: {
@@ -523,6 +642,7 @@ export const MechaWars: Game<Estado> = {
           acao: { moves: { investir, comprarNoMercado, reconhecer, investirEmMissao } },
           investimento: { moves: { escolherInvestimento } },
           ataque: { moves: { atacar, recuar } },
+          revide: { moves: { jogarRevide } },
           defesa: { moves: { defender } },
           combate: { moves: { jogarFogo, passarFogo, recuperarFogo, usarHabilidade, escolherAlvo, interceptar } },
           promocao: { moves: { promoverPiloto } },
@@ -533,4 +653,6 @@ export const MechaWars: Game<Estado> = {
   },
 
   playerView: ({ G, ctx, playerID }) => visaoDoJogador(G, ctx.currentPlayer, playerID),
-};
+});
+
+export const MechaWars = criarJogo(false);

@@ -51,7 +51,7 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 /* Cartas */
 .arte { display: block; width: 100%; height: auto; border-radius: 5px; background: var(--fundo); }
 .legenda { display: flex; align-items: center; gap: 6px; font: 600 15px/1.05 var(--titulo); min-height: 26px; }
-.legenda b { font: 400 22px/1 'Black Ops One', var(--titulo); color: var(--amarelo); }
+.legenda b { flex: none; font: 400 22px/1 'Black Ops One', var(--titulo); color: var(--amarelo); }
 .armas { display: flex; gap: 3px; }
 .armas img { width: 22px; height: 21px; border-radius: 3px; background: #fff; }
 .armas .combina { outline: 2px solid var(--amarelo); }
@@ -113,7 +113,18 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .conquista small { display: block; color: #ffd766; font: 400 14px/1.2 Barlow, sans-serif; }
 .avisos { list-style: none; padding: 10px 16px; background: #4a3512; border-left: 6px solid var(--amarelo); font-weight: 600; }
 
-.efeito { grid-column: span 3; align-self: center; color: var(--suave); font-size: 15px; }
+.efeito { color: var(--suave); font-size: 14px; line-height: 1.25; padding: 4px 6px; }
+.destino { display: grid; gap: 4px; font: 600 16px var(--titulo); }
+.destino select { min-height: 44px; max-width: 260px; padding: 6px 10px; font: 600 16px Barlow, sans-serif; color: var(--texto); background: var(--fundo); border: 2px solid var(--borda); border-radius: 5px; }
+.opcao { display: grid; gap: 6px; align-content: start; width: 150px; }
+.opcao p { font-size: 15px; line-height: 1.25; }
+.placar-grupo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; font: 700 20px var(--titulo); }
+.placar-grupo b { color: var(--amarelo); font-size: 26px; }
+.placar-grupo small { font: 400 15px Barlow, sans-serif; color: var(--suave); }
+.relatorio { padding: 10px 16px; background: #3a1f1a; border-left: 6px solid #c0473a; }
+.relatorio ul { list-style: none; padding: 0; }
+.lances { grid-column: 1 / -1; order: -1; list-style: none; padding: 0; color: var(--suave); }
+.lances li:last-child { color: #fff; font-weight: 600; }
 .instaladas { display: flex; flex-wrap: wrap; gap: 4px; }
 .instaladas > span { font: 600 14px/1.1 var(--titulo); padding: 3px 6px; border-radius: 3px; background: #1d4f74; }
 
@@ -145,7 +156,7 @@ button:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
   .comando h2 { font-size: 24px; }
   .comando p { font-size: 15px; }
   .mercado-linha { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .mercado-linha .verso { display: none; }
+  .mercado-linha .verso, .mercado-linha .efeito { display: none; }
   .mercado-linha .legenda { font-size: 13px; gap: 4px; }
   .mercado-linha .armas img { width: 19px; height: 18px; }
   .mao, .territorios { grid-template-columns: repeat(3, minmax(0, 1fr)); }

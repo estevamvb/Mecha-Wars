@@ -9,7 +9,7 @@ const CARTAS: [efeito: EfeitoMelhoria, imagem: string, nome: string, custo: numb
   ['pem', 'melhoria-feixe-pem', 'Feixe de P.E.M.', 5, 'Mechas inimigos de nível 3 ou menor, e seus Pilotos, não somam força.'],
   ['cadencia', 'melhoria-cadencia', 'Cadência aprimorada', 5, 'Na sua vez, jogue em sequência quantas cartas de valor 5 ou menor quiser.'],
   ['alcance', 'melhoria-alcance-aprimorado', 'Alcance aprimorado', 5, 'Jogue 1 carta de Poder de Fogo antes de o combate começar.'],
-  ['corpo', 'melhoria-corpo-a-corpo', 'Corpo a corpo', 5, '1 vez por combate, recupere 1 carta de valor 5 ou menor que você jogou.'],
+  ['corpo', 'melhoria-corpo-a-corpo', 'Corpo a corpo', 5, '1 vez por combate, ao eliminar um Mecha, recupere 1 carta de valor 5 ou menor que você jogou nele.'],
 ];
 
 export const criarMelhorias = (): Melhoria[] =>

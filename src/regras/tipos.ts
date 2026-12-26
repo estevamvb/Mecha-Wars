@@ -133,6 +133,8 @@ export interface Jogador {
   fogo: Fogo[];
   territorios: TerritorioConquistado[];
   missoes: Missao[];
+  /** Cartas "Vitória de Combate", que só o Império ganha. Cada uma vale 1 estrela. */
+  vitoriasDeCombate: number;
   /** Conquistas cumpridas, abertas na mesa. */
   conquistas: Conquista[];
   /** Objetivo secreto; null depois de cumprido e 'oculta' na visão dos rivais. */
@@ -160,7 +162,6 @@ export interface Mercado {
   mecha: (Mecha | null)[];
   piloto: (Piloto | null)[];
   fogo: (Fogo | null)[];
-  /** Sempre uma única vaga. */
   melhoria: (Melhoria | null)[];
 }
 
@@ -193,8 +194,10 @@ export interface Combate {
   missao: Missao | null;
   jogadores: Record<Lado, JogadorId>;
   unidades: Record<Lado, Unidade[]>;
-  /** Poder de Fogo revelado para território independente ou Missão; null usa a mão do defensor. */
-  fogoDefesa: Fogo[] | null;
+  /** Poder de Fogo sacado do deck para o lado sem mão (independentes, Missões e Império); null usa a mão. */
+  fogoNaMesa: Record<Lado, Fogo[] | null>;
+  /** O jogo decide pelo lado: Império, e defesas no modo solo. */
+  automatico: Record<Lado, boolean>;
   vez: Lado;
   passesSeguidos: number;
   /** Disparos antecipados (Alcance aprimorado) ainda por fazer, antes da troca de tiros. */
@@ -207,6 +210,8 @@ export interface Combate {
   disparo: Disparo | null;
   /** Habilidades de Ranking já usadas, no formato `efeito:piloto`. */
   usos: string[];
+  /** Corpo a corpo: cartas que o lado pode recuperar agora, porque o Mecha atingido foi destruído. */
+  recuperacao: { lado: Lado; ids: string[] } | null;
   /** Mechas tomados pelo Ataque mortal; ficam com quem vencer. */
   capturados: Unidade[];
   /** Cartas de Poder de Fogo que o atacante ainda pode gastar; null é sem limite. */
@@ -230,11 +235,19 @@ export interface ResultadoCombate {
   semDefesa: boolean;
 }
 
-/** Carta de Ranking à espera de o vencedor escolher o Piloto que a recebe. */
+/** O vencedor escolhe 1 das cartas e o Piloto que a recebe; a outra volta ao topo do deck. */
 export interface Promocao {
   jogador: JogadorId;
-  carta: Ranking;
+  cartas: Ranking[];
   unidadeIds: string[];
+}
+
+/** Depois de um recuo, o defensor pode jogar 1 Poder de Fogo em um Mecha do atacante. */
+export interface Revide {
+  jogador: JogadorId;
+  atacante: JogadorId;
+  /** Carta sacada do deck, para território independente; null usa a mão. */
+  carta: Fogo | null;
 }
 
 export interface FimDeJogo {
@@ -251,6 +264,13 @@ export interface Estado {
   /** A única Missão revelada. */
   missao: Missao | null;
   promocao: Promocao | null;
+  revide: Revide | null;
+  /** Modos solo e cooperativo; null no competitivo. */
+  imperio: {
+    emTurno: boolean;
+    /** Trecho do registro com o último turno do Império. */
+    relatorio: string[];
+  } | null;
   /** Conquistas comuns ainda disponíveis. */
   conquistas: Conquista[];
   /** Conquistas entregues neste turno, para aviso na mesa. */

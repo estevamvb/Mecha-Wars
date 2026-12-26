@@ -1,19 +1,19 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { BoardProps } from 'boardgame.io/react';
 import piloto from '../assets/piloto.jpg';
-import { nomeJogador, tamanhoMao, type Etapa } from '../jogo/MechaWars';
+import { nomeJogador, tamanhoMao, type CompraMelhoria, type Etapa } from '../jogo/MechaWars';
 import {
-  anulada, cartasPermitidas, especiais, fogoDoLado, forcaTotal, ladoQueAge, limiteFogo, outroLado, podeUsar, rankingsAtivos,
+  alvosDoRevide, anulada, cartasPermitidas, especiais, fogoDoLado, forcaTotal, ladoQueAge, limiteFogo, outroLado, podeUsar, rankingsAtivos,
   recuperaveis, type Especial,
 } from '../regras/combate';
-import { REGRAS } from '../regras/config';
+import { IMPERIO, REGRAS } from '../regras/config';
 import { atendeRequisito, podeInvestir } from '../regras/missoes';
 import type {
-  Combate, Estado, FimDeJogo, Fogo, Jogador, JogadorId, Lado, LinhaMercado, Unidade,
+  Combate, Estado, FimDeJogo, Fogo, Jogador, JogadorId, Lado, LinhaMercado, Melhoria, Unidade,
 } from '../regras/tipos';
 import { forcaUnidade, podeReceber, prontas, soma } from '../regras/unidades';
-import { estrelas, estrelasDosTerritorios } from '../regras/vitoria';
-import { Carta, CartaTerritorio, Estrelas, FichaUnidade, ItemConquista, ItemMissao, VagaVazia, Verso, type CartaDeMao } from './Cartas';
+import { estrelas, estrelasDosTerritorios, humanos, placar, prateadas } from '../regras/vitoria';
+import { Carta, CartaTerritorio, Estrelas, FichaUnidade, ItemConquista, ItemVitoriasDeCombate, ItemMissao, VagaVazia, Verso, type CartaDeMao } from './Cartas';
 import { Ampliador } from './Ampliar';
 
 export interface PropsMesa {
@@ -26,6 +26,11 @@ const faseDaEtapa = (etapa: Etapa | 'selecao'): number =>
   etapa === 'preparacao' ? 0 : etapa === 'reagrupamento' ? 3 : etapa === 'selecao' ? -1 : 2;
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** O Império é masculino; as Facções, femininas. */
+const rotulo = (id: JogadorId) => (id === IMPERIO ? 'Império' : nomeJogador(id));
+const sujeito = (id: JogadorId) => (id === IMPERIO ? 'O Império' : `A ${nomeJogador(id)}`);
+const posse = (id: JogadorId) => (id === IMPERIO ? 'do Império' : `da ${nomeJogador(id)}`);
 
 /** Quem precisa agir agora: o jogador do turno ou quem está defendendo. */
 const quemAge = ({ ctx }: Props): JogadorId =>
@@ -62,11 +67,11 @@ export function Mesa(props: Props) {
 }
 
 function Vez(props: Props & { ator: JogadorId; etapa: Etapa | 'selecao' }) {
-  const { G, etapa } = props;
+  const { G, ctx, etapa } = props;
   // Volta a ser falso quando a vez passa, porque a Mesa deste jogador sai da tela.
-  const [revelado, setRevelado] = useState(false);
+  const [revelado, setRevelado] = useState(ctx.numPlayers === 1);
   // Defender um território independente ou uma Missão só usa cartas já abertas na mesa.
-  const semSegredo = etapa === 'combate' && G.combate?.fogoDefesa != null && ladoQueAge(G.combate) === 'defesa';
+  const semSegredo = usaCartasDaMesa(G);
   return (
     <Turno
       key={etapa}
@@ -76,6 +81,10 @@ function Vez(props: Props & { ator: JogadorId; etapa: Etapa | 'selecao' }) {
     />
   );
 }
+
+/** Quem age controla uma defesa neutra, com cartas sacadas do deck, e não com a própria mão. */
+const usaCartasDaMesa = ({ combate, revide }: Estado): boolean =>
+  revide?.carta != null || (combate !== null && combate.fogoNaMesa[ladoQueAge(combate)] !== null);
 
 interface PropsTurno extends Props {
   ator: JogadorId;
@@ -87,10 +96,16 @@ interface PropsTurno extends Props {
 /** Uma etapa do turno. A seleção de cartas vive aqui e se perde ao mudar de etapa. */
 function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
   const [sel, setSel] = useState<string[]>([]);
+  // O que há de novo nestas etapas aparece no alto da mesa.
+  useEffect(() => {
+    if (['preparacao', 'revide', 'combate'].includes(etapa)) window.scrollTo(0, 0);
+  }, [etapa]);
   /** Escolhendo as unidades que vão à Missão. */
   const [emMissao, setEmMissao] = useState(false);
   /** Habilidade de Ranking que vai no lugar do disparo. */
   const [especial, setEspecial] = useState<Especial | null>(null);
+  /** Mecha que recebe cada Melhoria da compra. */
+  const [destinos, setDestinos] = useState<Record<string, string>>({});
   const eu = G.jogadores[ator]!;
   const alternar = (id: string) =>
     setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -105,8 +120,15 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     pilotos: noMercado(G.mercado.piloto).map((c) => c.id),
     fogo: noMercado(G.mercado.fogo).map((c) => c.id),
   };
-  const melhoria = G.mercado.melhoria.find((m) => m && marcado(m.id)) ?? null;
-  const custo = (melhoria?.custo ?? 0) + soma([
+  // A Melhoria pode ir para um Mecha da Base ou para um que está nesta mesma compra.
+  const receptores = [
+    ...eu.base.flatMap((u) => (u.mecha ? [{ id: u.id, nome: `${u.mecha.nome} ${u.mecha.nivel}` }] : [])),
+    ...noMercado(G.mercado.mecha).map((m) => ({ id: `u-${m.id}`, nome: `${m.nome} ${m.nivel}, desta compra` })),
+  ];
+  const melhorias = G.mercado.melhoria.filter((m): m is Melhoria => m !== null && marcado(m.id));
+  const destinoDe = (m: Melhoria) => receptores.find((r) => r.id === destinos[m.id])?.id ?? null;
+  const semDestino = melhorias.filter((m) => destinoDe(m) === null);
+  const custo = melhorias.reduce((t, m) => t + m.custo, 0) + soma([
     ...noMercado<CartaNivel>(G.mercado.mecha), ...noMercado<CartaNivel>(G.mercado.piloto),
     ...noMercado<CartaNivel>(G.mercado.fogo)]);
   const pagamento = visivel ? eu.recursos.filter((r) => marcado(r.id)) : [];
@@ -131,11 +153,13 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
   const cliqueNaUnidade = (u: Unidade): (() => void) | undefined => {
     if (!visivel) return undefined;
     if (etapa === 'preparacao' || etapa === 'reagrupamento') return () => organizar(u);
-    if (etapa === 'promocao') return G.promocao!.unidadeIds.includes(u.id) ? () => jogar('promoverPiloto', u.id) : undefined;
+    if (etapa === 'promocao') return G.promocao!.unidadeIds.includes(u.id) && sel[0]
+      ? () => jogar('promoverPiloto', u.id, sel[0]) : undefined;
     if (emMissao) return aptas.includes(u) ? () => alternar(u.id) : undefined;
-    // Ao comprar uma Melhoria, o clique escolhe o Mecha que a recebe (um por vez).
-    if (etapa === 'acao' && melhoria && u.mecha) {
-      return () => setSel((s) => [...s.filter((id) => !eu.base.some((x) => x.id === id)), u.id]);
+    // Ao comprar Melhorias, o clique dá ao Mecha a próxima sem destino, ou a última escolhida.
+    const aInstalar = semDestino[0] ?? melhorias.at(-1);
+    if (etapa === 'acao' && aInstalar && u.mecha) {
+      return () => setDestinos((d) => ({ ...d, [aInstalar.id]: u.id }));
     }
     const escolhendo = etapa === 'ataque' || etapa === 'defesa';
     return escolhendo && prontas(eu).some((p) => p.id === u.id) ? () => alternar(u.id) : undefined;
@@ -143,7 +167,9 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
   // No combate, a munição aparece na arena; ali embaixo ficam só os Recursos.
   const mao: CartaDeMao[] = G.combate ? eu.recursos : [...eu.recursos, ...eu.fogo];
   /** Quem controla um território independente ou uma Missão usa cartas da mesa; sua mão continua oculta. */
-  const maoVisivel = visivel && !(G.combate?.fogoDefesa && ladoQueAge(G.combate) === 'defesa');
+  const maoVisivel = visivel && !usaCartasDaMesa(G);
+
+  const escolhida = G.revide && (G.revide.carta ?? eu.fogo.find((f) => f && marcado(f.id)));
 
   // ---------- O que fazer agora ----------
   let titulo: string;
@@ -182,17 +208,25 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     </>;
   } else if (etapa === 'acao') {
     titulo = 'Escolha 1 ação';
-    texto = melhoria && !minhasUnidades[0]
-      ? `${melhoria.nome}: ${melhoria.texto} Toque no Mecha da sua Base que vai recebê-la.`
+    texto = semDestino[0]
+      ? `${semDestino[0].nome}: ${semDestino[0].texto} Escolha o Mecha que vai recebê-la na lista, ou toque nele na sua Base.`
       : custo > 0
       ? `Compra: custo ${custo}, pagamento ${pago}. Marque Recursos na sua mão até cobrir o custo.`
       : podeAtacar
         ? 'Compre no mercado, ataque um território, tente a missão ou invista.'
         : 'Compre no mercado ou invista. Para atacar, você precisa de uma unidade pronta e de Poder de Fogo na mão.';
     acoes = <>
-      <button className="principal" disabled={custo === 0 || pago < custo || (melhoria !== null && !minhasUnidades[0])}
+      {melhorias.map((m) => (
+        <label key={m.id} className="destino">{m.nome}
+          <select value={destinoDe(m) ?? ''} onChange={(e) => setDestinos((d) => ({ ...d, [m.id]: e.target.value }))}>
+            <option value="" disabled>Escolha o Mecha</option>
+            {receptores.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+          </select>
+        </label>
+      ))}
+      <button className="principal" disabled={custo === 0 || pago < custo || semDestino.length > 0}
         onClick={() => jogar('comprarNoMercado', pedido, pagamento.map((r) => r.id),
-          melhoria ? { id: melhoria.id, unidadeId: minhasUnidades[0]!.id } : undefined)}>Comprar</button>
+          melhorias.map((m): CompraMelhoria => ({ id: m.id, unidadeId: destinoDe(m)! })))}>Comprar</button>
       <button onClick={() => jogar('investir')}>Investir</button>
     </>;
   } else if (etapa === 'investimento') {
@@ -210,29 +244,61 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     texto = <>
       {G.alvo?.dono === null
         ? `A defesa terá estes Mechas, mais o nível ${alvo?.nivel} do território e Pilotos desconhecidos. `
-        : `Estes Mechas estão no topo do deck. Quem defende são as unidades da ${nomeJogador(G.alvo?.dono ?? '0')}. `}
+        : `Estes Mechas estão no topo do deck. Quem defende são as unidades ${posse(G.alvo?.dono ?? '0')}. `}
       Escolha até {plural(limite, 'unidade', 'unidades')}. Força escolhida: {forca}.
+      {' '}Se recuar, você perde a ação e pode levar 1 Poder de Fogo.
     </>;
     acoes = <>
       {vistos.map((m) => <Carta key={m.id} carta={m} />)}
       <button className="principal" disabled={sel.length === 0 || sel.length > eu.fogo.length}
         onClick={() => jogar('atacar', sel)}>Atacar</button>
-      <button onClick={() => jogar('recuar')}>Recuar e perder a ação</button>
+      <button onClick={() => jogar('recuar')}>Recuar</button>
+    </>;
+  } else if (etapa === 'revide') {
+    const { atacante, carta } = G.revide!;
+    titulo = `${sujeito(atacante)} recuou`;
+    texto = (carta
+      ? 'Você controla a defesa do território. A carta saiu do topo do deck. '
+      : 'Você pode jogar 1 Poder de Fogo da mão, de qualquer nível, sem resposta. ') +
+      (escolhida ? 'Toque no Mecha que vai recebê-lo.' : 'Escolha a carta.');
+    acoes = <>
+      {(carta ? [carta] : eu.fogo).map((f) => (
+        <Carta key={f.id} carta={f} marcada={escolhida === f} aoClicar={() => setSel([f.id])} />
+      ))}
+      <button onClick={() => jogar('jogarRevide', null, null)}>Não atirar</button>
     </>;
   } else if (etapa === 'defesa') {
     const forca = G.atacantes.reduce((t, u) => t + forcaUnidade(u, 'ataque'), 0);
     const minha = minhasUnidades.reduce((t, u) => t + forcaUnidade(u, 'defesa'), 0) + (territorioAlvo(G)?.nivel ?? 0);
     titulo = `Defenda ${territorioAlvo(G)?.nome ?? ''}`;
-    texto = `A ${nomeJogador(ctx.currentPlayer)} ataca com força ${forca}. Sua defesa, com o território: ${minha}.`;
+    texto = `${sujeito(G.imperio?.emTurno ? IMPERIO : ctx.currentPlayer)} ataca com força ${forca}. Sua defesa, com o território: ${minha}. ` +
+      (eu.fogo.length > 0 ? `Você tem ${eu.fogo.length} Poder de Fogo na mão.` : 'Você não tem Poder de Fogo na mão.');
     acoes = <>
       <button className="principal" disabled={sel.length === 0} onClick={() => jogar('defender', sel)}>Defender</button>
       <button onClick={() => jogar('defender', [])}>Entregar o território</button>
     </>;
   } else if (etapa === 'promocao') {
-    const { carta } = G.promocao!;
+    const { cartas } = G.promocao!;
+    const ranking = cartas.find((r) => marcado(r.id));
     titulo = 'Vitória: promova um Piloto';
-    texto = `Ranking ${carta.nome}: ${carta.texto} Toque na unidade do Piloto que vai receber a carta.`;
-    acoes = <Carta carta={carta} />;
+    texto = ranking
+      ? `${ranking.nome}: ${ranking.texto} Agora toque na unidade do Piloto que vai recebê-la.`
+      : 'Escolha 1 carta de Ranking. A outra volta ao topo do deck.';
+    acoes = cartas.map((r) => (
+      <div key={r.id} className="opcao">
+        <Carta carta={r} marcada={marcado(r.id)} aoClicar={() => setSel([r.id])} />
+        <p>{r.texto}</p>
+      </div>
+    ));
+  } else if (etapa === 'combate' && G.combate!.recuperacao) {
+    titulo = 'Corpo a corpo';
+    texto = 'O Mecha inimigo caiu. Recupere para a mão 1 carta de valor até 5 que você jogou nele.';
+    acoes = <>
+      {recuperaveis(G, G.combate!).map((f) => (
+        <Carta key={f.id} carta={f} aoClicar={() => jogar('recuperarFogo', f.id)} />
+      ))}
+      <button onClick={() => jogar('passarFogo')}>Não recuperar</button>
+    </>;
   } else if (etapa === 'combate' && G.combate!.disparo) {
     const { carta, alvoId } = G.combate!.disparo;
     const alvo = alvoId && G.combate!.unidades[ladoQueAge(G.combate!)].find((u) => u.id === alvoId);
@@ -259,7 +325,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
       ? 'Alcance aprimorado: jogue 1 carta antes de o combate começar, ou passe.'
       : G.combate!.rajada
       ? 'Cadência aprimorada: continue com cartas de valor 5 ou menor, ou encerre a sequência.'
-      : `${G.combate!.fogoDefesa && G.combate!.vez === 'defesa' ? `A ${nomeJogador(ator)} controla a defesa ${G.combate!.missao ? 'da missão' : 'do território'}. ` : ''}` +
+      : `${usaCartasDaMesa(G) ? `A ${nomeJogador(ator)} controla a defesa ${G.combate!.missao ? 'da missão' : 'do território'}. ` : ''}` +
         'Escolha uma carta de Poder de Fogo, ou passe. O combate termina quando os dois lados passam em seguida.';
     acoes = <>
       {especiais(G, G.combate!, G.combate!.vez).map((e) => (
@@ -293,6 +359,11 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
     return undefined;
   };
 
+  /** Durante o ataque do Império, o relatório ainda não foi fechado. */
+  const relatorio = G.imperio?.emTurno
+    ? G.registro.slice(G.registro.lastIndexOf('Turno do Império.') + 1)
+    : G.imperio?.relatorio ?? [];
+
   return (
     <>
       <section className={`comando${visivel ? '' : ' passagem'}`} aria-live="polite">
@@ -309,14 +380,38 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
         </ul>
       )}
 
-      {G.combate ? (
+      {G.imperio && (
+        <p className="placar-grupo">
+          <span>{ctx.numPlayers === 1 ? 'Você' : 'Aliados'} <b>{placar(humanos(G)).estrelas}</b></span>
+          <span>Império <b>{estrelas(G.jogadores[IMPERIO]!)}</b></span>
+          <small>Vence quem chegar a {REGRAS.estrelasParaVencer} estrelas.</small>
+        </p>
+      )}
+      {visivel && (etapa === 'preparacao' || etapa === 'defesa') && G.imperio && relatorio.length > 0 && (
+        <section className="relatorio">
+          <h3>Turno do Império</h3>
+          <ul>{relatorio.map((linha, i) => <li key={i}>{linha}</li>)}</ul>
+        </section>
+      )}
+
+      {G.revide ? (
+        <section className="alvos-revide">
+          <h3>Mechas que iam atacar</h3>
+          <div className="unidades">
+            {alvosDoRevide(G, G.revide.atacante, null).map((u) => (
+              <FichaUnidade key={u.id} unidade={u}
+                aoClicar={visivel && escolhida && podeReceber(u, escolhida)
+                  ? () => jogar('jogarRevide', escolhida.id, u.id) : undefined} />
+            ))}
+          </div>
+        </section>
+      ) : G.combate ? (
         <Arena G={G} combate={G.combate} ativo={visivel} sel={sel} especial={especial}
           escolherCarta={(id) => {
             if (G.combate!.disparo) jogar('interceptar', id);
             else if (!especial) setSel((s) => (s[0] === id ? [] : [id]));
             else setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-especial.custo)));
           }}
-          recuperar={(id) => jogar('recuperarFogo', id)}
           mirar={(alvoId) => {
             if (G.combate!.disparo) jogar('escolherAlvo', alvoId);
             else if (especial) jogar('usarHabilidade', especial.efeito, especial.unidadeId, alvoId, sel);
@@ -351,7 +446,7 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
           )}
           <Mercado G={G} marcado={marcado}
             clicar={visivel && (etapa === 'selecao' || (etapa === 'acao' && !emMissao)) ? alternar : undefined}
-            comprarMelhoria={visivel && etapa === 'acao' && !emMissao && eu.base.some((u) => u.mecha) ? alternar : undefined}
+            comprarMelhoria={visivel && etapa === 'acao' && !emMissao && receptores.length > 0 ? alternar : undefined}
             trocar={visivel && etapa === 'preparacao' && !G.mercadoRenovado
               ? (linha, id) => jogar('renovarMercado', linha, id) : undefined} />
         </div>
@@ -381,18 +476,19 @@ function Turno({ G, ctx, moves, ator, etapa, visivel, revelar }: PropsTurno) {
       </section>
 
       <section className="rivais">
-        {ctx.playOrder.filter((id) => id !== ator).map((id) => {
+        {[...(G.imperio ? [IMPERIO] : []), ...ctx.playOrder.filter((id) => id !== ator)].map((id) => {
           const rival = G.jogadores[id]!;
           return (
             <div key={id} className="rival">
-              <h3>{nomeJogador(id)} <Placar jogador={rival} /></h3>
-              <Territorios jogador={rival} atacar={podeAtacar && custo === 0 && !emMissao
+              <h3>{rotulo(id)} <Placar jogador={rival} /></h3>
+              <Territorios jogador={rival} atacar={podeAtacar && custo === 0 && !emMissao && (!G.imperio || id === IMPERIO)
                 ? (territorioId) => jogar('reconhecer', { territorioId, dono: id }) : undefined} />
               <Conquistas jogador={rival} mostrarSecreta={false} />
               <div className="unidades">
+                {id === IMPERIO && rival.base.length === 0 && <p>Nenhuma unidade ainda.</p>}
                 {rival.base.map((u) => <FichaUnidade key={u.id} unidade={u} />)}
               </div>
-              <div className="mao"><MaoOculta jogador={rival} /></div>
+              {id !== IMPERIO && <div className="mao"><MaoOculta jogador={rival} /></div>}
             </div>
           );
         })}
@@ -438,14 +534,15 @@ function Territorios({ jogador, atacar }: {
 }
 
 function Conquistas({ jogador, mostrarSecreta }: { jogador: Jogador; mostrarSecreta: boolean }) {
-  const { conquistas, missoes, secreta } = jogador;
-  if (conquistas.length === 0 && missoes.length === 0 && !secreta) return null;
+  const { conquistas, missoes, secreta, vitoriasDeCombate } = jogador;
+  if (vitoriasDeCombate === 0 && conquistas.length === 0 && missoes.length === 0 && !secreta) return null;
   return (
     <div className="conquistas">
       {secreta && (
         <ItemConquista carta={mostrarSecreta ? secreta : 'oculta'}
           rotulo={mostrarSecreta ? 'Seu objetivo secreto' : 'Objetivo secreto'} />
       )}
+      {vitoriasDeCombate > 0 && <ItemVitoriasDeCombate n={vitoriasDeCombate} />}
       {missoes.map((m) => <ItemMissao key={m.id} carta={m} rotulo="Missão cumprida" />)}
       {conquistas.map((c) => <ItemConquista key={c.id} carta={c} rotulo="Cumprida: +1 estrela" />)}
     </div>
@@ -459,7 +556,6 @@ function Mercado({ G, marcado, clicar, comprarMelhoria, trocar }: {
   comprarMelhoria?: ((id: string) => void) | undefined;
   trocar?: ((linha: LinhaMercado, id: string) => void) | undefined;
 }) {
-  const melhoria = G.mercado.melhoria[0];
   return (
     <section>
       <h3>Mercado</h3>
@@ -475,25 +571,24 @@ function Mercado({ G, marcado, clicar, comprarMelhoria, trocar }: {
       ))}
       <div className="mercado-linha">
         <Verso tipo="melhoria" quantidade={G.pilhas.melhoria.deck.length} nome="No deck" />
-        {melhoria ? <>
-          <Carta carta={melhoria} marcada={marcado(melhoria.id)} aoClicar={comprarMelhoria && (() => comprarMelhoria(melhoria.id))}>
-            {trocar && <button className="trocar" onClick={() => trocar('melhoria', melhoria.id)}>Trocar</button>}
+        {G.mercado.melhoria.map((m, i) => m ? (
+          <Carta key={m.id} carta={m} marcada={marcado(m.id)} aoClicar={comprarMelhoria && (() => comprarMelhoria(m.id))}>
+            <p className="efeito">{m.texto}</p>
+            {trocar && <button className="trocar" onClick={() => trocar('melhoria', m.id)}>Trocar</button>}
           </Carta>
-          <p className="efeito">{melhoria.texto}</p>
-        </> : <VagaVazia />}
+        ) : <VagaVazia key={i} />)}
       </div>
     </section>
   );
 }
 
-function Arena({ G, combate, ativo, sel, especial, escolherCarta, recuperar, mirar }: {
+function Arena({ G, combate, ativo, sel, especial, escolherCarta, mirar }: {
   G: Estado;
   combate: Combate;
   ativo: boolean;
   sel: string[];
   especial: Especial | null;
   escolherCarta: (id: string) => void;
-  recuperar: (id: string) => void;
   mirar: (alvoId: string) => void;
 }) {
   const { disparo } = combate;
@@ -502,12 +597,11 @@ function Arena({ G, combate, ativo, sel, especial, escolherCarta, recuperar, mir
   const restantes = cartasPermitidas(combate, vez);
   const cartas: Fogo[] = ativo ? fogoDoLado(G, combate, vez) : [];
   const escolhida = cartas.find((f) => f.id === sel[0]);
-  const devolviveis = ativo ? recuperaveis(G, combate, vez) : [];
   const interceptando = disparo !== null && disparo.alvoId !== null;
-  const podeEscolher = (f: Fogo) => interceptando || (disparo === null && (especial !== null || podeUsar(combate, f)));
+  const podeEscolher = (f: Fogo) => interceptando || (disparo === null && !combate.recuperacao && (especial !== null || podeUsar(combate, f)));
   // Contra a Liderança, tocar em qualquer inimigo dispara; o adversário escolhe quem recebe.
   const ehAlvo = (lado: Lado, u: Unidade): boolean => {
-    if (!ativo || interceptando) return false;
+    if (!ativo || interceptando || combate.recuperacao) return false;
     if (disparo) return lado === vez && podeReceber(u, disparo.carta);
     if (lado === vez) return false;
     if (especial) return sel.length === especial.custo && especial.alvos.includes(u.id);
@@ -517,7 +611,7 @@ function Arena({ G, combate, ativo, sel, especial, escolherCarta, recuperar, mir
     <section className="arena">
       {(['ataque', 'defesa'] as const).map((lado) => (
         <div key={lado} className={`lado${vez === lado ? ' na-vez' : ''}`}>
-          <h3>{lado === 'ataque' ? 'Ataque' : 'Defesa'} <small>{nomeJogador(combate.jogadores[lado])}</small></h3>
+          <h3>{lado === 'ataque' ? 'Ataque' : 'Defesa'} <small>{combate.automatico[lado] && combate.jogadores[lado] !== IMPERIO ? 'automática' : rotulo(combate.jogadores[lado])}</small></h3>
           <p className="forca">{forcaTotal(combate, lado)}</p>
           {lado === 'defesa' && combate.territorio && <CartaTerritorio carta={combate.territorio} />}
           {lado === 'defesa' && combate.missao && <ItemMissao carta={combate.missao} />}
@@ -530,6 +624,9 @@ function Arena({ G, combate, ativo, sel, especial, escolherCarta, recuperar, mir
           </div>
         </div>
       ))}
+      <ol className="lances" aria-label="Últimos lances">
+        {G.registro.slice(-3).map((l, i) => <li key={G.registro.length + i}>{l}</li>)}
+      </ol>
       <div className="municao">
         <h3>Poder de Fogo <small>{restantes < Infinity && `${plural(restantes, 'carta restante', 'cartas restantes')}, `}{interceptando || especial ? 'qualquer nível' : combate.rajada ? 'até nível 5' : limite === Infinity ? 'qualquer nível' : `até nível ${limite}`}</small></h3>
         <div className="mao">
@@ -539,16 +636,6 @@ function Arena({ G, combate, ativo, sel, especial, escolherCarta, recuperar, mir
               aoClicar={() => escolherCarta(f.id)} />
           ))}
         </div>
-        {devolviveis.length > 0 && <>
-          <h3>Corpo a corpo <small>recupere 1 carta que você jogou</small></h3>
-          <div className="mao">
-            {devolviveis.map((f) => (
-              <Carta key={f.id} carta={f}>
-                <button className="trocar" onClick={() => recuperar(f.id)}>Recuperar</button>
-              </Carta>
-            ))}
-          </div>
-        </>}
       </div>
     </section>
   );
@@ -564,13 +651,19 @@ function Registro({ linhas }: { linhas: string[] }) {
 }
 
 function Fim({ G, ctx, fim, novaPartida }: Props & { fim: FimDeJogo }) {
-  const nomes = fim.vencedores.map(nomeJogador).join(' e ');
+  const nomes = fim.vencedores.map(rotulo).join(' e ');
+  // Contra o Império, vence quem chega primeiro às 8 estrelas; as prateadas só pesam se os territórios acabarem.
+  const comPontos = !G.imperio || fim.motivo === 'territorios';
+  const vitoria = !G.imperio
+    ? (fim.vencedores.length > 1 ? `Empate: ${nomes}` : `Vitória da ${nomes}`)
+    : fim.vencedores.length > ctx.numPlayers ? 'Empate com o Império'
+    : fim.vencedores.includes(IMPERIO) ? 'Vitória do Império' : ctx.numPlayers === 1 ? 'Você venceu o Império' : 'Os aliados venceram o Império';
   return (
     <>
       <section className="comando passagem">
         <img src={piloto} alt="" />
         <div>
-          <h2>{fim.vencedores.length > 1 ? `Empate: ${nomes}` : `Vitória da ${nomes}`}</h2>
+          <h2>{vitoria}</h2>
           <p>{fim.motivo === 'estrelas'
             ? `A partida terminou com ${REGRAS.estrelasParaVencer} estrelas ou mais.`
             : 'Todos os territórios foram conquistados.'}</p>
@@ -578,9 +671,12 @@ function Fim({ G, ctx, fim, novaPartida }: Props & { fim: FimDeJogo }) {
         <div className="acoes"><button className="principal" onClick={novaPartida}>Nova partida</button></div>
       </section>
       <section className="rivais">
-        {ctx.playOrder.map((id) => (
+        {Object.keys(G.jogadores).map((id) => (
           <div key={id} className="rival">
-            <h3>{nomeJogador(id)} <Estrelas n={estrelas(G.jogadores[id]!)} /></h3>
+            <h3>{rotulo(id)} <small>{comPontos
+              ? plural(placar([G.jogadores[id]!]).pontos, 'ponto', 'pontos')
+              : plural(estrelas(G.jogadores[id]!), 'estrela', 'estrelas')}</small></h3>
+            {comPontos && <p>{plural(estrelas(G.jogadores[id]!), 'estrela dourada', 'estrelas douradas')} e {plural(prateadas(G.jogadores[id]!), 'prateada', 'prateadas')}. Cada {REGRAS.prateadasPorPonto} prateadas valem 1 ponto.</p>}
             <Territorios jogador={G.jogadores[id]!} />
             <Conquistas jogador={{ ...G.jogadores[id]!, secreta: null }} mostrarSecreta={false} />
           </div>

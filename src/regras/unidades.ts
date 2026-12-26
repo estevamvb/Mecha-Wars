@@ -1,4 +1,4 @@
-import { PROVISORIO } from './config';
+import { CONFIRMADO } from './config';
 import type { Arma, EfeitoMelhoria, EfeitoRanking, Fogo, Jogador, Lado, Mecha, Melhoria, Piloto, Unidade } from './tipos';
 
 export const soma = (cartas: { nivel: number }[]): number =>
@@ -26,7 +26,7 @@ export const mesmaArma = (a: Arma, b: Arma): boolean => tipoDeArma(a) === tipoDe
 
 export const bonusEspecialidade = (u: Unidade): number =>
   u.mecha && u.piloto && u.mecha.armas.some((a) => mesmaArma(a, u.piloto!.especialidade))
-    ? PROVISORIO.bonusEspecialidade
+    ? CONFIRMADO.bonusEspecialidade
     : 0;
 
 /** Quantas cópias de uma Melhoria o Mecha tem. */
@@ -58,7 +58,7 @@ export const forcaUnidade = (u: Unidade, lado?: Lado): number =>
     ? Math.max(0, u.mecha.nivel - soma(u.danos)) + nivelDoPiloto(u, lado) + bonusEspecialidade(u)
     : 0;
 
-export type ErroAnexar = 'inexistente' | 'mesma' | 'sem-piloto' | 'sem-mecha' | 'piloto-exposto';
+export type ErroAnexar = 'inexistente' | 'mesma' | 'sem-piloto' | 'sem-mecha' | 'piloto-exposto' | 'destacada';
 
 /** Move o Piloto de `origem` para o Mecha de `destino`; se já houver Piloto, troca. */
 export function anexarPiloto(jogador: Jogador, origemId: string, destinoId: string): ErroAnexar | null {
@@ -69,14 +69,11 @@ export function anexarPiloto(jogador: Jogador, origemId: string, destinoId: stri
   if (!origem.piloto) return 'sem-piloto';
   if (!destino.mecha) return 'sem-mecha';
   if (origem.exposto) return 'piloto-exposto';
+  if (origem.destacada || destino.destacada) return 'destacada';
 
   const anterior = destino.piloto;
   destino.piloto = origem.piloto;
   origem.piloto = anterior;
-  // Trocar de Mecha não recupera quem já lutou: a posição Destacada acompanha a troca.
-  const destacada = origem.destacada || destino.destacada;
-  destino.destacada = destacada;
-  if (anterior) origem.destacada = destacada;
 
   if (!origem.mecha && !origem.piloto) {
     jogador.base = jogador.base.filter((u) => u !== origem);
@@ -98,7 +95,7 @@ export interface Destrocos {
 
 /**
  * Aplica uma carta de Poder de Fogo a um alvo e devolve o que vai ao descarte.
- * Dano >= resistência (Nível + Blindagens) destrói o Mecha; o dobro disso leva também o Piloto;
+ * Dano >= resistência (Nível + Blindagens) destrói o Mecha; o dobro do Nível, sem Blindagem, leva também o Piloto;
  * um Piloto exposto cai com qualquer carta.
  */
 export function aplicarDano(alvo: Unidade, carta: Fogo): Destrocos {
@@ -112,8 +109,8 @@ export function aplicarDano(alvo: Unidade, carta: Fogo): Destrocos {
   const limite = resistencia(alvo);
   if (dano < limite) return { impacto: 'dano', mecha: null, piloto: null, fogo: [], melhorias: [] };
 
-  // A Blindagem protege também o Piloto: o dobro é o da resistência total.
-  return destruir(alvo, dano >= limite * 2);
+  // Exemplo de Estevam: Mecha 4 com Blindagem +4 e 8 de Dano elimina também o Piloto.
+  return destruir(alvo, dano >= alvo.mecha.nivel * 2);
 }
 
 /** Destrói o Mecha do alvo. Se o Piloto sobreviver, fica exposto. */

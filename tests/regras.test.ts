@@ -8,7 +8,7 @@ import { anexarPiloto, aplicarDano, bonusEspecialidade, forcaUnidade } from '../
 import { fogo, mecha, piloto, unidade } from './apoio';
 
 const jogador = (...base: Jogador['base']): Jogador =>
-  ({ id: '0', base, recursos: [], fogo: [], territorios: [], missoes: [], conquistas: [], secreta: null });
+  ({ id: '0', base, recursos: [], fogo: [], territorios: [], missoes: [], vitoriasDeCombate: 0, conquistas: [], secreta: null });
 
 describe('força de combate', () => {
   it('soma Mecha e Piloto e subtrai o Dano', () => {
@@ -61,11 +61,12 @@ describe('anexar pilotos', () => {
     anexarPiloto(j, 'u-m5', 'u-m6');
     expect(j.base.map((u) => u.piloto!.id)).toEqual(['p2', 'p1']);
   });
-  it('não aproveita a troca para recuperar uma unidade Destacada', () => {
+  it('não troca Piloto nem Mecha de unidade Destacada', () => {
     const cansada = { ...unidade(mecha(5), piloto(1)), destacada: true };
     const j = jogador(cansada, unidade(mecha(6), piloto(2)));
-    anexarPiloto(j, 'u-m5', 'u-m6');
-    expect(j.base.every((u) => u.destacada)).toBe(true);
+    expect(anexarPiloto(j, 'u-m5', 'u-m6')).toBe('destacada');
+    expect(anexarPiloto(j, 'u-m6', 'u-m5')).toBe('destacada');
+    expect(j.base.map((u) => u.piloto!.id)).toEqual(['p1', 'p2']);
   });
   it('recusa um Piloto que acabou de perder o Mecha', () => {
     const j = jogador(unidade(mecha(5), null), { ...unidade(null, piloto(3)), exposto: true });

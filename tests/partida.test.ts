@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { verificarVitoria } from '../src/regras/vitoria';
 import type { Estado } from '../src/regras/tipos';
 import { fogo, mecha, partida, piloto, recurso, unidade, type Partida } from './apoio';
 
@@ -168,6 +169,45 @@ describe('ataque a outra Facção', () => {
   });
 });
 
+describe('recuo', () => {
+  const preparado = (dono: null | '1') => {
+    const p = emGuerra((G) => {
+      G.jogadores['0']!.base = [unidade(mecha(3), piloto(6))];
+      G.jogadores['0']!.fogo = [fogo(4)];
+      G.jogadores['1']!.fogo = [fogo(5), fogo(2)];
+      G.jogadores['1']!.territorios = [{ carta: G.independentes.pop()!, protecao: 0 }];
+      G.pilhas.fogo.deck.unshift(fogo(1, 'topo'));
+    });
+    p.jogar('0', 'receberRecursos');
+    const territorioId = dono ? p.G.jogadores['1']!.territorios[0]!.carta.id : p.G.independentes[0]!.id;
+    p.jogar('0', 'reconhecer', { territorioId, dono });
+    p.jogar('0', 'recuar');
+    return p;
+  };
+  it('a Facção defensora joga 1 carta da mão, sem limite de nível, e o turno segue', () => {
+    const p = preparado('1');
+    expect([p.etapa, p.ator]).toEqual(['revide', '1']);
+    expect(p.jogar('1', 'jogarRevide', 'f4', 'u-m3')).toBe(false); // carta do atacante
+    expect(p.jogar('1', 'jogarRevide', 'f5', 'u-m3')).toBe(true);
+    expect(p.G.jogadores['0']!.base.find((u) => u.id === 'u-p6')).toMatchObject({ mecha: null, exposto: true });
+    expect(p.G.jogadores['1']!.fogo.map((f) => f.id)).toEqual(['f2']);
+    expect([p.etapa, p.ator]).toEqual(['reagrupamento', '0']);
+  });
+  it('território independente revida com a carta do topo do deck', () => {
+    const p = preparado(null);
+    expect(p.G.revide!.carta!.id).toBe('topo');
+    expect(p.jogar('1', 'jogarRevide', 'f5', 'u-m3')).toBe(false);
+    expect(p.jogar('1', 'jogarRevide', 'topo', 'u-m3')).toBe(true);
+    expect(p.G.jogadores['0']!.base[0]!.danos).toHaveLength(1);
+  });
+  it('o defensor pode abrir mão', () => {
+    const p = preparado(null);
+    expect(p.jogar('1', 'jogarRevide', null, null)).toBe(true);
+    expect(p.G.pilhas.fogo.descarte.map((f) => f.id)).toEqual(['topo']);
+    expect(p.etapa).toBe('reagrupamento');
+  });
+});
+
 describe('reagrupamento e vitória', () => {
   it('exige pagar o Dano inteiro para reparar', () => {
     const p = emGuerra((G) => {
@@ -206,6 +246,21 @@ describe('reagrupamento e vitória', () => {
     p.jogar('0', 'descartar', p.G.jogadores['0']!.recursos.slice(10).map((r) => r.id));
     p.jogar('0', 'encerrarTurno');
     expect(p.ctx.gameover).toEqual({ motivo: 'estrelas', vencedores: ['0'] });
+  });
+});
+
+describe('pontos de vitória', () => {
+  it('10 estrelas prateadas valem 1 dourada na comparação, mas não encerram a partida', () => {
+    const p = partida(2, 'x');
+    const G = structuredClone(p.G);
+    const territorio = (estrelas: number) => [{ carta: { ...G.independentes[0]!, estrelas }, protecao: 0 }];
+    G.jogadores['0']!.territorios = territorio(7);
+    G.jogadores['0']!.fogo = Array.from({ length: 10 }, (_, i) => fogo(1, `x${i}`));
+    expect(verificarVitoria(G)).toBeNull();
+    G.jogadores['1']!.territorios = territorio(8);
+    expect(verificarVitoria(G)!.vencedores).toEqual(['0', '1']);
+    G.jogadores['0']!.base = Array.from({ length: 5 }, (_, i) => unidade(mecha(1, `a${i}`), piloto(1, `b${i}`)));
+    expect(verificarVitoria(G)!.vencedores).toEqual(['0']);
   });
 });
 

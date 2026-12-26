@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Client, type BoardProps } from 'boardgame.io/react';
 import { Local } from 'boardgame.io/multiplayer';
 import capa from '../assets/capa.jpg';
-import { MechaWars } from '../jogo/MechaWars';
+import { criarJogo } from '../jogo/MechaWars';
 import type { Estado } from '../regras/tipos';
 import { Mesa, type PropsMesa } from './Mesa';
 import {
@@ -25,7 +25,7 @@ export function App() {
     <Inicio
       salva={partida ?? salva ?? null}
       continuar={setPartida}
-      iniciar={(n) => setPartida(criarPartida(n))}
+      iniciar={(n, imperio) => setPartida(criarPartida(n, imperio))}
     />
   );
 }
@@ -33,7 +33,7 @@ export function App() {
 function Inicio({ salva, continuar, iniciar }: {
   salva: PartidaSalva | null;
   continuar: (p: PartidaSalva) => void;
-  iniciar: (jogadores: number) => void;
+  iniciar: (jogadores: number, imperio: boolean) => void;
 }) {
   // Relê ao voltar da mesa: a partida em andamento pode ser outra.
   const atual = lerPartida() ?? salva;
@@ -41,24 +41,33 @@ function Inicio({ salva, continuar, iniciar }: {
     <main className="inicio" style={{ backgroundImage: `url(${capa})` }}>
       <div className="inicio-painel">
         <h1>Mecha <span>Wars</span></h1>
-        <p>Forme seu exército, conquiste territórios e chegue a 8 estrelas antes das outras Facções.</p>
+        <p>Forme seu exército, conquiste territórios e chegue a 8 estrelas antes dos seus inimigos.</p>
         {atual && (
           <button className="principal" onClick={() => continuar(atual)}>
-            Continuar partida de {atual.jogadores} jogadores
+            Continuar partida {nomeDoModo(atual)}
           </button>
         )}
-        <h2>{atual ? 'Ou comece outra' : 'Quantos jogadores?'}</h2>
+        <h2>Uns contra os outros</h2>
         <div className="linha-botoes">
           {[2, 3, 4].map((n) => (
-            <button key={n} onClick={() => iniciar(n)}>{n} jogadores</button>
+            <button key={n} onClick={() => iniciar(n, false)}>{n} jogadores</button>
+          ))}
+        </div>
+        <h2>Contra o Império</h2>
+        <div className="linha-botoes">
+          {[1, 2, 3, 4].map((n) => (
+            <button key={n} onClick={() => iniciar(n, true)}>{n === 1 ? 'Solo' : `${n} aliados`}</button>
           ))}
         </div>
         {atual && <p className="nota">Começar outra apaga a partida salva.</p>}
-        <p className="nota">Todos jogam neste aparelho.</p>
+        <p className="nota">Todos jogam neste aparelho. O jogo controla o Império.</p>
       </div>
     </main>
   );
 }
+
+const nomeDoModo = ({ jogadores, imperio }: PartidaSalva): string =>
+  !imperio ? `de ${jogadores} jogadores` : jogadores === 1 ? 'solo' : `de ${jogadores} aliados`;
 
 function PartidaLocal({ partida, novaPartida }: {
   partida: PartidaSalva;
@@ -66,7 +75,7 @@ function PartidaLocal({ partida, novaPartida }: {
 }) {
   const Cliente = useMemo(
     () => Client<Estado, BoardProps<Estado> & PropsMesa>({
-      game: MechaWars,
+      game: criarJogo(partida.imperio),
       board: Mesa,
       numPlayers: partida.jogadores,
       multiplayer: Local({ persist: temArmazenamento(), storageKey: chaveDaPartida(partida.id) }),

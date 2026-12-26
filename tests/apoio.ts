@@ -1,6 +1,6 @@
 import { Client } from 'boardgame.io/client';
 import type { Ctx } from 'boardgame.io';
-import { MechaWars } from '../src/jogo/MechaWars';
+import { criarJogo } from '../src/jogo/MechaWars';
 import type { Estado, Fogo, Mecha, Piloto, Recurso, Unidade } from '../src/regras/tipos';
 
 export const mecha = (nivel: number, id = `m${nivel}`): Mecha =>
@@ -13,7 +13,8 @@ export const unidade = (m: Mecha | null, p: Piloto | null, danos: Fogo[] = []): 
   ({ id: `u-${(m ?? p)!.id}`, mecha: m, piloto: p, danos, melhorias: [], destacada: false, exposto: false });
 
 /** Partida sem interface, com acesso ao estado completo (sem ocultar cartas). */
-export function partida(numPlayers: number, seed: string, preparar?: (G: Estado) => void) {
+export function partida(numPlayers: number, seed: string, preparar?: (G: Estado) => void, comImperio = false) {
+  const MechaWars = criarJogo(comImperio);
   const game = preparar
     ? { ...MechaWars, setup: (...a: Parameters<NonNullable<typeof MechaWars.setup>>) => {
         const G = MechaWars.setup!(...a);

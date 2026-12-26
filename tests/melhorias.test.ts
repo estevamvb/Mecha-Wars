@@ -41,11 +41,11 @@ describe('cartas', () => {
 describe('compra', () => {
   const loja = () => {
     const p = partida(2, 'loja', (G) => {
-      G.mercado.melhoria = [melhoria('escudo')];
-      G.pilhas.melhoria.deck = [melhoria('pem')];
+      G.mercado.melhoria = [melhoria('escudo'), melhoria('pem')];
+      G.pilhas.melhoria.deck = [melhoria('cadencia')];
       G.mercado.mecha[0] = mecha(1);
       G.jogadores['0']!.base = [unidade(mecha(5), null), unidade(null, piloto(3))];
-      G.jogadores['0']!.recursos = [recurso(3), recurso(6)];
+      G.jogadores['0']!.recursos = [recurso(3), recurso(6), recurso(9)];
     });
     p.jogar('1', 'confirmarSelecao', NADA);
     p.jogar('0', 'confirmarSelecao', NADA);
@@ -55,32 +55,42 @@ describe('compra', () => {
   const escudo = melhoria('escudo').id;
   it('cobra o custo e instala no Mecha escolhido', () => {
     const p = loja();
-    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r3'], { id: escudo, unidadeId: 'u-m5' })).toBe(false);
+    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r3'], [{ id: escudo, unidadeId: 'u-m5' }])).toBe(false);
     expect(p.jogar('0', 'comprarNoMercado', NADA, ['r6'], { id: escudo, unidadeId: 'u-p3' })).toBe(false);
-    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r6'], { id: escudo, unidadeId: 'u-m5' })).toBe(true);
+    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r6'], [{ id: escudo, unidadeId: 'u-m5' }])).toBe(true);
     expect(p.G.jogadores['0']!.base[0]!.melhorias.map((m) => m.efeito)).toEqual(['escudo']);
-    expect(p.G.mercado.melhoria).toEqual([null]);
+    expect(p.G.mercado.melhoria).toEqual([null, melhoria('pem')]);
   });
   it('aceita um Mecha comprado na mesma ação', () => {
     const p = loja();
-    expect(p.jogar('0', 'comprarNoMercado', { ...NADA, mechas: ['m1'] }, ['r6'], { id: escudo, unidadeId: 'u-m1' })).toBe(true);
+    expect(p.jogar('0', 'comprarNoMercado', { ...NADA, mechas: ['m1'] }, ['r6'], [{ id: escudo, unidadeId: 'u-m1' }])).toBe(true);
     expect(p.G.jogadores['0']!.base.find((u) => u.id === 'u-m1')!.melhorias).toHaveLength(1);
+  });
+  it('aceita várias Melhorias na mesma ação, cobra a soma e recusa repetição', () => {
+    const p = loja();
+    const pem = p.G.mercado.melhoria[1]!.id;
+    const duas = [{ id: escudo, unidadeId: 'u-m5' }, { id: pem, unidadeId: 'u-m5' }];
+    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r6'], duas)).toBe(false);
+    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r3', 'r6'], [duas[0], duas[0]])).toBe(false);
+    expect(p.jogar('0', 'comprarNoMercado', NADA, ['r3', 'r6', 'r9'], duas)).toBe(true);
+    expect(p.G.jogadores['0']!.base[0]!.melhorias).toHaveLength(2);
+    expect(p.G.mercado.melhoria).toEqual([null, null]);
   });
   it('só repõe a vaga na próxima Preparação', () => {
     const p = loja();
-    p.jogar('0', 'comprarNoMercado', NADA, ['r6'], { id: escudo, unidadeId: 'u-m5' });
+    p.jogar('0', 'comprarNoMercado', NADA, ['r6'], [{ id: escudo, unidadeId: 'u-m5' }]);
     p.jogar('0', 'encerrarTurno');
-    expect(p.G.mercado.melhoria[0]!.efeito).toBe('pem');
+    expect(p.G.mercado.melhoria[0]!.efeito).toBe('cadencia');
   });
 });
 
 describe('efeitos', () => {
-  it('Blindagem soma à resistência, protege o Piloto e não deixa o Mecha valer menos que zero', () => {
-    const u = com(unidade(mecha(3), piloto(5)), 'blindagem4');
-    expect(aplicarDano(u, fogo(6)).impacto).toBe('dano');
+  it('Blindagem protege só o Mecha: o dobro do Nível leva o Piloto junto, e o Dano não deixa o Mecha valer menos que zero', () => {
+    const u = com(unidade(mecha(4), piloto(5)), 'blindagem4');
+    expect(aplicarDano(u, fogo(7)).impacto).toBe('dano');
     expect(forcaUnidade(u)).toBe(5);
     const d = aplicarDano(u, fogo(1));
-    expect(d.impacto).toBe('mecha-destruido');
+    expect(d.impacto).toBe('mecha-e-piloto-destruidos');
     expect(d.melhorias).toHaveLength(1);
     expect(u.melhorias).toEqual([]);
   });
@@ -122,16 +132,31 @@ describe('efeitos', () => {
     expect(p.G.combate!.previos).toEqual([]);
     expect(p.ator).toBe('1');
   });
-  it('Corpo a corpo recupera 1 carta por combate e retira o Dano dela', () => {
+  it('Blindagem em Mecha grande: abaixo do dobro do Nível, o Piloto sobrevive', () => {
+    const u = com(unidade(mecha(8), piloto(5)), 'blindagem4');
+    aplicarDano(u, fogo(9));
+    expect(aplicarDano(u, fogo(3)).impacto).toBe('mecha-destruido');
+  });
+  it('Corpo a corpo: ao destruir um Mecha, recupera na hora 1 carta própria de até 5', () => {
     const p = duelo([com(A(), 'corpo')], [fogo(3), fogo(6), fogo(2)], [D()], [fogo(1), fogo(4)]);
     p.jogar('0', 'jogarFogo', 'f3', 'u-m7');
     p.jogar('1', 'jogarFogo', 'f1', 'u-m6');
-    expect(p.jogar('0', 'recuperarFogo', 'f1')).toBe(false); // carta do adversário
-    expect(p.jogar('0', 'recuperarFogo', 'f3')).toBe(true);
+    expect(p.jogar('0', 'recuperarFogo', 'f3')).toBe(false); // nada foi destruído ainda
+    p.jogar('0', 'jogarFogo', 'f6', 'u-m7');
     expect(p.ator).toBe('0');
-    expect(p.G.combate!.unidades.defesa[0]!.danos).toEqual([]);
+    expect(p.jogar('0', 'jogarFogo', 'f2', 'u-m7')).toBe(false); // primeiro decide a recuperação
+    expect(p.jogar('0', 'recuperarFogo', 'f6')).toBe(false); // acima de 5
+    expect(p.jogar('0', 'recuperarFogo', 'f3')).toBe(true);
+    expect(p.G.jogadores['0']!.fogo.map((f) => f.id).sort()).toEqual(['f2', 'f3']);
+    expect(p.ator).toBe('1');
+  });
+  it('Corpo a corpo: dá para abrir mão da recuperação', () => {
+    const p = duelo([com(A(), 'corpo')], [fogo(3), fogo(6), fogo(2)], [D()], [fogo(1), fogo(4)]);
     p.jogar('0', 'jogarFogo', 'f3', 'u-m7');
-    p.jogar('1', 'passarFogo');
-    expect(p.jogar('0', 'recuperarFogo', 'f3')).toBe(false);
+    p.jogar('1', 'jogarFogo', 'f1', 'u-m6');
+    p.jogar('0', 'jogarFogo', 'f6', 'u-m7');
+    expect(p.jogar('0', 'passarFogo')).toBe(true);
+    expect(p.G.combate!.passesSeguidos).toBe(0);
+    expect(p.ator).toBe('1');
   });
 });

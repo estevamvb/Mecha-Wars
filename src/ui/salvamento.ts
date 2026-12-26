@@ -2,10 +2,12 @@
 export interface PartidaSalva {
   id: string;
   jogadores: number;
+  /** Modos solo e cooperativo. */
+  imperio: boolean;
 }
 
 /** Aumente ao mudar as cartas ou o formato do estado: partidas antigas deixam de ser oferecidas. */
-const VERSAO = 6;
+const VERSAO = 7;
 const CHAVE = `mecha-wars:partida:v${VERSAO}`;
 
 /** O armazenamento pode estar bloqueado (janela anônima, página embutida). */
@@ -22,7 +24,9 @@ export const temArmazenamento = (): boolean => {
 export function lerPartida(): PartidaSalva | null {
   try {
     const salva = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as PartidaSalva | null;
-    return salva && typeof salva.id === 'string' && [2, 3, 4].includes(salva.jogadores) ? salva : null;
+    const minimo = salva?.imperio ? 1 : 2;
+    return salva && typeof salva.id === 'string' && Number.isInteger(salva.jogadores) &&
+      salva.jogadores >= minimo && salva.jogadores <= 4 ? salva : null;
   } catch {
     return null;
   }
@@ -38,9 +42,9 @@ export function apagarPartida(): void {
   } catch { /* sem armazenamento, não há o que apagar */ }
 }
 
-export function criarPartida(jogadores: number): PartidaSalva {
+export function criarPartida(jogadores: number, imperio: boolean): PartidaSalva {
   apagarPartida();
-  const nova = { id: Date.now().toString(36), jogadores };
+  const nova = { id: Date.now().toString(36), jogadores, imperio };
   try {
     localStorage.setItem(CHAVE, JSON.stringify(nova));
   } catch { /* a partida segue só na memória */ }

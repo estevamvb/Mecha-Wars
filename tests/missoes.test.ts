@@ -75,7 +75,7 @@ describe('combate', () => {
     const c = p.G.combate!;
     expect(c.unidades.defesa.map((u) => [u.mecha!.id, u.piloto!.id])).toEqual([['dm1', 'dp1'], ['dm2', 'dp2']]);
     expect(c.jogadores.defesa).toBe('1');
-    expect(c.fogoDefesa).toHaveLength(2);
+    expect(c.fogoNaMesa.defesa).toHaveLength(2);
     expect(c.territorio).toBeNull();
   });
   it('cumprida: dá estrelas, mas não Recursos; descarta a defesa e revela a próxima Missão', () => {
@@ -84,6 +84,8 @@ describe('combate', () => {
     p.jogar('0', 'investirEmMissao', ['u-m5']);
     p.jogar('0', 'passarFogo');
     p.jogar('1', 'passarFogo');
+    const premio = p.G.promocao!;
+    p.jogar('0', 'promoverPiloto', 'u-m5', premio.cartas[0]!.id);
     const eu = p.G.jogadores['0']!;
     expect(eu.missoes.map((m) => m.nome)).toEqual(['Infiltração II']);
     expect([estrelas(eu), estrelasDosTerritorios(eu)]).toEqual([2, 0]);
@@ -110,7 +112,7 @@ describe('combate', () => {
     p.jogar('0', 'investirEmMissao', ['u-m7']);
     const alvo = p.G.combate!.unidades.defesa[0]!.id;
     expect(p.jogar('0', 'jogarFogo', 'f1', alvo)).toBe(true);
-    expect(p.jogar('1', 'jogarFogo', p.G.combate!.fogoDefesa![0]!.id, 'u-m7')).toBe(true);
+    expect(p.jogar('1', 'jogarFogo', p.G.combate!.fogoNaMesa.defesa![0]!.id, 'u-m7')).toBe(true);
     // O ataque esgotou o limite e passou sozinho: a vez volta à defesa.
     expect(p.jogar('0', 'jogarFogo', 'f2', alvo)).toBe(false);
     expect(p.ator).toBe('1');

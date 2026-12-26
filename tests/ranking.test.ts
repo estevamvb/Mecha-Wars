@@ -138,14 +138,19 @@ describe('Planejamento', () => {
 
 describe('promoção', () => {
   const forte = () => [unidade(mecha(9), piloto(9)), unidade(mecha(8), piloto(8))];
-  it('o vencedor escolhe qual Piloto recebe a carta', () => {
+  it('o vencedor saca 2 cartas, escolhe 1 e o Piloto; a outra volta ao topo do deck', () => {
     const p = duelo(forte(), [fogo(1), fogo(2)], [D()], [fogo(4)]);
+    const [primeira, segunda] = p.G.pilhas.ranking.deck.map((r) => r.id);
     p.jogar('0', 'passarFogo');
     p.jogar('1', 'passarFogo');
     expect(p.etapa).toBe('promocao');
-    expect(p.jogar('0', 'promoverPiloto', 'u-m7')).toBe(false);
-    expect(p.jogar('0', 'promoverPiloto', 'u-m8')).toBe(true);
-    expect(p.G.jogadores['0']!.base.find((u) => u.id === 'u-m8')!.piloto!.ranking).toHaveLength(1);
+    expect(p.visaoDe('1').promocao!.cartas).toEqual([null, null]);
+    expect(p.jogar('0', 'promoverPiloto', 'u-m7', segunda)).toBe(false);
+    expect(p.jogar('0', 'promoverPiloto', 'u-m8', 'outra')).toBe(false);
+    expect(p.jogar('0', 'promoverPiloto', 'u-m8', segunda)).toBe(true);
+    expect(p.G.jogadores['0']!.base.find((u) => u.id === 'u-m8')!.piloto!.ranking.map((r) => r.id)).toEqual([segunda]);
+    expect(p.G.pilhas.ranking.deck[0]!.id).toBe(primeira);
+    expect(p.G.pilhas.ranking.deck).toHaveLength(19);
     expect(p.etapa).toBe('reagrupamento');
   });
   it('a defesa vencedora também promove, e a vez volta ao atacante', () => {
@@ -153,14 +158,7 @@ describe('promoção', () => {
     p.jogar('1', 'passarFogo');
     p.jogar('0', 'passarFogo');
     expect([p.etapa, p.ator]).toEqual(['promocao', '1']);
-    p.jogar('1', 'promoverPiloto', 'u-m9');
+    p.jogar('1', 'promoverPiloto', 'u-m9', p.G.promocao!.cartas[0]!.id);
     expect([p.etapa, p.ator]).toEqual(['reagrupamento', '0']);
-  });
-  it('com um só Piloto, a carta vai direto para ele', () => {
-    const p = duelo([com(unidade(mecha(10), piloto(10)), 'ofensiva')], [fogo(1)], [D()], [fogo(4)]);
-    p.jogar('0', 'passarFogo');
-    p.jogar('1', 'passarFogo');
-    expect(p.etapa).toBe('reagrupamento');
-    expect(p.G.jogadores['0']!.base[0]!.piloto!.ranking).toHaveLength(2);
   });
 });

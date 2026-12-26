@@ -112,6 +112,18 @@ export function ItemConquista({ carta, rotulo }: { carta: Conquista | 'oculta'; 
   );
 }
 
+/** As cartas "Vitória de Combate" que o Império acumulou. */
+export function ItemVitoriasDeCombate({ n }: { n: number }) {
+  const ampliar = useAmpliar();
+  const carta = { imagem: 'conquista-vitoria-de-combate', descricao: 'Vitória de Combate: 1 estrela para o Império' };
+  return (
+    <button className="conquista" onClick={() => ampliar([carta])}>
+      <Arte imagem={carta.imagem} />
+      <span>Vitórias de Combate <Estrelas n={n} /></span>
+    </button>
+  );
+}
+
 /** Missão em linha: miniatura, regra em texto e recompensa. */
 export function ItemMissao({ carta, rotulo }: { carta: Missao; rotulo?: string }) {
   const ampliar = useAmpliar();
