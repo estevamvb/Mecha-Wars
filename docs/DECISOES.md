@@ -7,7 +7,6 @@ leituras ainda **provisórias**; a terceira lista o que foi **confirmado**.
 
 | Ponto | O que o manual diz | O que o protótipo faz | Onde mudar |
 | --- | --- | --- | --- |
-| Territórios no cooperativo | Não diz | O Império conta como uma Facção: 3 cores com 2 jogadores, 4 com 3 ou 4 | `criarJogo` |
 | Conquistas no solo e no cooperativo | "Jogadores + 1" | Conta o Império: 3 reveladas no solo | `criarJogo` |
 | Defesa automática | "Saque o Poder de Fogo da defesa e some" | O jogo atira pela defesa, com os alvos do Império e a maior carta permitida | `agirSozinho` |
 | Empates do Império | "Os jogadores escolhem"; o script também diz "aleatório" | Sorteio | `src/regras/imperio.ts` |
@@ -61,6 +60,7 @@ leituras ainda **provisórias**; a terceira lista o que foi **confirmado**.
 | Só estrelas de territórios geram Recursos | `estrelasDosTerritorios` |
 | Territórios roxos só com 5 jogadores (miniexpansão, fora do protótipo) | `src/dados/cartas.ts` |
 | Solo: territórios de 2 jogadores; o próprio jogador fica com a defesa neutra | `criarJogo` |
+| Cooperativo: 3 cores de território com 2 jogadores, 4 cores com 3 ou 4 | `criarJogo` |
 | O Império defende com 1 Poder de Fogo do deck por Mecha atacante | `atacar` |
 
 - **Missões:** o Acervo é a pilha de Missões, com uma única carta revelada. Ela só sai quando alguém investe, vencendo ou
